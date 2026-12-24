@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="cf-csrf-token" content="__CF_CSRF_TOKEN__">
+  <title>CircuitForge — Lightweight 3D Circuit &amp; Enclosure IDE</title>
+  <link rel="stylesheet" href="/tokens.css">
+</head>
+<body>
+  <div class="cf-shell">
+    <header class="cf-topbar">
+      <div class="cf-brand">
+        <span class="cf-brand-title">CircuitForge</span>
+        <span class="cf-brand-file" id="project-name">PowerSupply.tsx</span>
+      </div>
+
+      <nav class="cf-tabs" role="tablist" aria-label="Workspace view">
+        <button class="cf-tab" role="tab" data-view="code" aria-selected="false">Code</button>
+        <button class="cf-tab" role="tab" data-view="pcb2d" aria-selected="false">2D PCB</button>
+        <button class="cf-tab" role="tab" data-view="view3d" aria-selected="true">3D</button>
+        <button class="cf-tab" role="tab" data-view="gerber" aria-selected="false">Gerber</button>
+      </nav>
+
+      <div class="cf-actions">
+        <button class="cf-btn" id="btn-guide" type="button">Guide</button>
+        <button class="cf-btn" id="btn-theme" type="button">Light</button>
+        <button class="cf-btn cf-btn-primary" id="btn-export" type="button">Export JLC</button>
+      </div>
+    </header>
+
+    <main class="cf-workspace" id="workspace" data-mode="desktop">
+      <section class="cf-pane cf-pane-code" aria-label="Circuit code editor">
+        <div class="cf-pane-header">
+          <span class="cf-pane-title">PowerSupply.tsx</span>
+          <button class="cf-btn" id="btn-undo" type="button" disabled>Undo</button>
+        </div>
+        <label for="code-editor" class="cf-pane-header" style="display:none">Circuit TSX Source</label>
+        <textarea id="code-editor" class="cf-editor" spellcheck="false"></textarea>
+        <div id="diff-panel" class="cf-diff-panel" hidden></div>
+      </section>
+
+      <section class="cf-pane cf-pane-viewport" aria-label="3D and PCB viewport">
+        <div class="cf-pane-header">
+          <span class="cf-pane-title" id="viewport-title">3D Viewport — Live PCB &amp; Enclosure</span>
+          <span id="board-dims">72 x 48 mm</span>
+        </div>
+        <div class="cf-canvas-wrap">
+          <canvas id="cf-canvas" aria-label="Interactive 3D circuit board and enclosure canvas"></canvas>
+          <div class="cf-viewport-bar" role="toolbar" aria-label="Viewport layers">
+            <button class="cf-toggle" id="tog-front" type="button" aria-pressed="true">Front</button>
+            <button class="cf-toggle" id="tog-back" type="button" aria-pressed="true">Back</button>
+            <button class="cf-toggle" id="tog-enclosure" type="button" aria-pressed="true">Enclosure</button>
+            <button class="cf-toggle" id="tog-reset" type="button" aria-pressed="false">Reset</button>
+          </div>
+        </div>
+        <div class="cf-sliders" aria-label="Parametric enclosure controls">
+          <div class="cf-slider-group">
+            <label class="cf-slider-label" for="sl-wall"><span>Wall</span><span id="val-wall">2.0 mm</span></label>
+            <input id="sl-wall" type="range" min="1.2" max="4.0" step="0.2" value="2.0">
+          </div>
+          <div class="cf-slider-group">
+            <label class="cf-slider-label" for="sl-clear"><span>Clearance</span><span id="val-clear">1.5 mm</span></label>
+            <input id="sl-clear" type="range" min="0.5" max="4.0" step="0.1" value="1.5">
+          </div>
+          <div class="cf-slider-group">
+            <label class="cf-slider-label" for="sl-explode"><span>Explode</span><span id="val-explode">10 mm</span></label>
+            <input id="sl-explode" type="range" min="0" max="24" step="1" value="10">
+          </div>
+        </div>
+      </section>
+
+      <aside class="cf-pane cf-pane-right" aria-label="AI Copilot and JLCPCB parts">
+        <div class="cf-pane-header">
+          <span class="cf-pane-title">AI Copilot</span>
+          <button class="cf-btn" id="btn-vault" type="button">AI Key</button>
+        </div>
+
+        <div class="cf-right-scroll">
+          <div class="cf-section">
+            <label class="cf-section-head" for="provider-select">Provider (BYOK)</label>
+            <select id="provider-select" class="cf-select">
+              <option value="https://openrouter.ai/api/v1">OpenRouter — Gemini / Claude</option>
+              <option value="https://generativelanguage.googleapis.com/v1beta">Google Gemini Direct</option>
+              <option value="https://api.anthropic.com/v1">Anthropic Claude Direct</option>
+              <option value="https://api.openai.com/v1">OpenAI Direct</option>
+              <option value="http://127.0.0.1:11434/v1">Ollama Local (Offline)</option>
+            </select>
+            <div class="cf-key-meta" id="key-status">Key: Not set (local demo diffs active)</div>
+
+            <div class="cf-ai-card" id="ai-proposal" hidden>
+              <div id="ai-proposal-text"></div>
+              <div style="display:flex;gap:8px;margin-top:8px;">
+                <button class="cf-btn cf-btn-primary" id="btn-apply-diff" type="button">Apply</button>
+                <button class="cf-btn" id="btn-discard-diff" type="button">Discard</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cf-section">
+            <div class="cf-section-head">
+              <label for="part-search">JLCPCB Parts</label>
+              <label style="font-weight:400;display:flex;align-items:center;gap:4px;">
+                <input id="chk-basic" type="checkbox"> Basic only
+              </label>
+            </div>
+            <input id="part-search" class="cf-input" type="search" placeholder="Search ESP32, USB-C, 0805, C6186...">
+            <div class="cf-part-list" id="part-list"></div>
+          </div>
+
+          <div class="cf-section" id="drc-section">
+            <div class="cf-section-head"><span>Board Checks (DRC / JLCDFM)</span></div>
+            <div id="drc-list" class="cf-part-sub">Checking board...</div>
+          </div>
+        </div>
+
+        <form class="cf-prompt-bar" id="prompt-form">
+          <label for="prompt-input" style="display:none">Ask AI to modify circuit</label>
+          <input id="prompt-input" class="cf-input" type="text" placeholder="Ask AI: e.g. Add status LED or enlarge board...">
+          <button class="cf-btn cf-btn-primary" type="submit">Run</button>
+        </form>
+      </aside>
+    </main>
+
+    <footer class="cf-statusbar">
+      <div class="cf-status-group">
+        <span><span class="cf-dot" id="drc-dot" data-state="ok"></span><span id="status-drc">DRC: 0 errors</span></span>
+        <span id="status-layers">2 Layers</span>
+        <span id="status-parts">6 Parts</span>
+      </div>
+      <div class="cf-status-group">
+        <span>Grid: 0.1 mm</span>
+        <span id="status-fps">60 FPS</span>
+        <span>127.0.0.1</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 5-Minute Beginner Guide Modal -->
+  <div class="cf-modal-backdrop" id="modal-guide" hidden>
+    <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <h2 id="guide-title">How to Use CircuitForge (5-Minute Guide)</h2>
+      <p>CircuitForge lets you describe an electronics board in simple words, review safe green/red code edits, spin the live 3D board and its case, and export factory files for JLCPCB.</p>
+      <ol>
+        <li><strong>Add your AI Key:</strong> Click <em>AI Key</em> in the top-right to plug in OpenRouter, Gemini, Claude, OpenAI, or offline Ollama. Your key is never written to plain text.</li>
+        <li><strong>Spin &amp; inspect in 3D:</strong> Drag the center viewport to orbit, scroll to zoom, and slide <em>Wall</em>, <em>Clearance</em>, or <em>Explode</em> to adjust the 3D enclosure instantly.</li>
+        <li><strong>Ask AI to edit safely:</strong> Type a change like <em>"Add a status LED"</em> or <em>"Make board 80x54 mm"</em>. Review the green/red diff and click <em>Apply</em>.</li>
+        <li><strong>Check the bottom dot:</strong> Wait until it says <strong>DRC: 0 errors</strong>, then click <strong>Export JLC</strong> for Gerbers, drill holes, BOM, and Pick-and-Place CPL.</li>
+      </ol>
+      <div class="cf-modal-actions">
+        <button class="cf-btn cf-btn-primary" id="btn-close-guide" type="button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BYOK API Key Modal -->
+  <div class="cf-modal-backdrop" id="modal-vault" hidden>
+    <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="vault-title">
+      <h2 id="vault-title">BYOK AI Key Vault</h2>
+      <p>Your API key is verified against SSRF rules and fingerprinted with SHA-256. The raw key is never logged or echoed back.</p>
+      <label for="vault-key-input" style="display:block;margin-bottom:6px;font-size:12px;">API Key (leave blank for local Ollama)</label>
+      <input id="vault-key-input" class="cf-input" type="password" autocomplete="off" placeholder="sk-or-v1-...">
+      <div id="vault-msg" class="cf-key-meta"></div>
+      <div class="cf-modal-actions">
+        <button class="cf-btn" id="btn-close-vault" type="button">Cancel</button>
+        <button class="cf-btn cf-btn-primary" id="btn-save-vault" type="button">Verify &amp; Lock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export JLC Modal -->
+  <div class="cf-modal-backdrop" id="modal-export" hidden>
+    <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
+      <h2 id="export-title">JLCPCB Manufacturing Bundle Ready</h2>
+      <p id="export-summary">Generated RS-274X Gerbers, Excellon drill, BOM.csv, and CPL.csv.</p>
+      <pre id="export-preview" style="background:var(--cf-bg-code);padding:10px;border-radius:4px;overflow:auto;max-height:240px;font-family:var(--cf-font-mono);font-size:11.5px;"></pre>
+      <div class="cf-modal-actions">
+        <button class="cf-btn" id="btn-close-export" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

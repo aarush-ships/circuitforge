@@ -1,0 +1,8 @@
+[package]
+name = "cf-parts"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Offline-first JLCPCB/LCSC parts catalog with separated JLCPCB SMT assembly stock vs LCSC retail stock"
+
+[dependencies]

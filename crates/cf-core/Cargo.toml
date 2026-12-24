@@ -1,0 +1,8 @@
+[package]
+name = "cf-core"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-dependency Rust declarative Circuit IR parser, deterministic DRC/JLCDFM engine, JLCPCB Gerber/BOM/CPL exporter, and BYOK security guards"
+
+[dependencies]

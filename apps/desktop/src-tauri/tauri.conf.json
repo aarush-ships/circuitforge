@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CircuitForge",
+  "version": "1.0.0",
+  "identifier": "dev.aarushships.circuitforge",
+  "build": {
+    "frontendDist": "../../../packages/ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "CircuitForge — 3D Circuit & Enclosure IDE",
+        "width": 1344,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 620,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app"],
+    "category": "DeveloperTool",
+    "shortDescription": "Lightweight Rust-first 3D circuit and enclosure IDE with BYOK AI and JLCPCB export",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

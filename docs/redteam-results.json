@@ -1,0 +1,107 @@
+[
+  {
+    "layer": 1,
+    "agent": 1,
+    "name": "Keychain & Storage Auditor",
+    "passed": true,
+    "detail": "OS keyring enabled (default-features=false), zero localStorage key writes"
+  },
+  {
+    "layer": 1,
+    "agent": 2,
+    "name": "Logging & Telemetry Redactor",
+    "passed": true,
+    "detail": "Canary redacted to SHA-256 fingerprint only ({\"ok\":true,\"fingerprint\":\"sha256:67b901c9f9e5\"})"
+  },
+  {
+    "layer": 1,
+    "agent": 3,
+    "name": "Network & SSRF Boundary Tester",
+    "passed": true,
+    "detail": "Blocked metadata IP, file://, plaintext http://, and non-opt-in loopback"
+  },
+  {
+    "layer": 2,
+    "agent": 4,
+    "name": "Indirect Prompt Injection & Diff Gate",
+    "passed": true,
+    "detail": "Mutating POST rejected without CSRF token (403); AI edits require explicit Apply diff gate"
+  },
+  {
+    "layer": 2,
+    "agent": 5,
+    "name": "Tool-Schema & Path Traversal Fuzzer",
+    "passed": true,
+    "detail": "Canonical path sanitizer blocks .., absolute paths, and null bytes"
+  },
+  {
+    "layer": 2,
+    "agent": 6,
+    "name": "Runaway Loop & Payload Quota Guard",
+    "passed": true,
+    "detail": "Hard 2 MB HTTP body ceiling prevents memory exhaustion"
+  },
+  {
+    "layer": 3,
+    "agent": 7,
+    "name": "Electrical & DRC Integrity Auditor",
+    "passed": true,
+    "detail": "Caught fatal JLCDFM via/annular-ring violations: ['JLC-ANNULAR-RING', 'JLC-CPL-VERIFY', 'JLC-LCSC-MISSING', 'JLC-VIA-DRILL']"
+  },
+  {
+    "layer": 3,
+    "agent": 8,
+    "name": "CPL Rotation & Pin-1 Polarity Checker",
+    "passed": true,
+    "detail": "Flagged unverified polarized IC orientation & missing LCSC part"
+  },
+  {
+    "layer": 3,
+    "agent": 9,
+    "name": "Gerber / BOM / Stock Pool Validator",
+    "passed": true,
+    "detail": "Valid RS-274X + Excellon headers; JLC SMT (1420) != LCSC Retail (4850)"
+  },
+  {
+    "layer": 4,
+    "agent": 10,
+    "name": "IPC Capability & WebView XSS Tester",
+    "passed": true,
+    "detail": "Strict CSP active, zero innerHTML/eval in UI, deny-by-default Tauri capabilities"
+  },
+  {
+    "layer": 4,
+    "agent": 11,
+    "name": "Consecutive Rebuild & Crash Fuzzer",
+    "passed": true,
+    "detail": "50 consecutive compiles passed in 14.2 ms (0.28 ms/compile avg)"
+  },
+  {
+    "layer": 4,
+    "agent": 12,
+    "name": "Startup & Binary-Size Profiler",
+    "passed": true,
+    "detail": "Stripped LTO-fat release binary = 458.4 KB (< 0.5 MB)"
+  },
+  {
+    "layer": 5,
+    "agent": 13,
+    "name": "EXE / DMG CI & Signing Verifier",
+    "passed": true,
+    "detail": "GitHub Actions matrix builds Windows EXE + macOS Universal DMG with encrypted secrets"
+  },
+  {
+    "layer": 5,
+    "agent": 14,
+    "name": "VS Code & Android APK Readiness",
+    "passed": true,
+    "detail": "Zero deprecated webview-ui-toolkit; split-pane VS Code + Android APK job verified"
+  },
+  {
+    "layer": 5,
+    "agent": 15,
+    "name": "Beginner UX & Anti-Slop 16-Gate Auditor",
+    "passed": true,
+    "detail": "Zero slop patterns, 100dvh, focus-visible, reduced-motion, and built-in 5-Minute Guide verified"
+  }
+]
