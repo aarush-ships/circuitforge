@@ -135,7 +135,11 @@ fn serialize_compile_json(doc: &ir::CircuitDoc, report: &drc::DrcReport) -> Stri
         }
         vias.push_str(&format!(
             "{{\"net\":\"{}\",\"x\":{:.3},\"y\":{:.3},\"drill\":{:.3},\"pad\":{:.3}}}",
-            json_escape(&v.net), v.x_mm, v.y_mm, v.drill_mm, v.pad_mm
+            json_escape(&v.net),
+            v.x_mm,
+            v.y_mm,
+            v.drill_mm,
+            v.pad_mm
         ));
     }
     vias.push(']');
@@ -151,7 +155,10 @@ fn serialize_compile_json(doc: &ir::CircuitDoc, report: &drc::DrcReport) -> Stri
         };
         issues.push_str(&format!(
             "{{\"code\":\"{}\",\"severity\":\"{}\",\"target\":\"{}\",\"message\":\"{}\"}}",
-            json_escape(&iss.code), sev, json_escape(&iss.target), json_escape(&iss.message)
+            json_escape(&iss.code),
+            sev,
+            json_escape(&iss.target),
+            json_escape(&iss.message)
         ));
     }
     issues.push(']');
@@ -176,7 +183,10 @@ fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body
     let _ = stream.write_all(body);
 }
 
-fn read_http_request(stream: &mut TcpStream) -> Option<(String, String, Vec<(String, String)>, String)> {
+/// Method, path, headers and body of a parsed HTTP request.
+type ParsedRequest = (String, String, Vec<(String, String)>, String);
+
+fn read_http_request(stream: &mut TcpStream) -> Option<ParsedRequest> {
     let mut buf = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
     let mut header_end = None;
@@ -239,7 +249,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
     let (method, path, headers, body) = match read_http_request(&mut stream) {
         Some(req) => req,
         None => {
-            write_response(&mut stream, "400 Bad Request", "application/json", b"{\"error\":\"Malformed request\"}");
+            write_response(
+                &mut stream,
+                "400 Bad Request",
+                "application/json",
+                b"{\"error\":\"Malformed request\"}",
+            );
             return;
         }
     };
@@ -252,23 +267,34 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             match fs::read_to_string(&html_path) {
                 Ok(html) => {
                     let injected = html.replace("__CF_CSRF_TOKEN__", &state.csrf_token);
-                    write_response(&mut stream, "200 OK", "text/html; charset=utf-8", injected.as_bytes());
+                    write_response(
+                        &mut stream,
+                        "200 OK",
+                        "text/html; charset=utf-8",
+                        injected.as_bytes(),
+                    );
                 }
-                Err(_) => write_response(&mut stream, "500 Internal Server Error", "text/plain", b"UI bundle missing"),
+                Err(_) => write_response(
+                    &mut stream,
+                    "500 Internal Server Error",
+                    "text/plain",
+                    b"UI bundle missing",
+                ),
             }
         }
-        ("GET", "/tokens.css") => {
-            match fs::read(state.tokens_dir.join("tokens.css")) {
-                Ok(bytes) => write_response(&mut stream, "200 OK", "text/css; charset=utf-8", &bytes),
-                Err(_) => write_response(&mut stream, "404 Not Found", "text/plain", b"Not found"),
-            }
-        }
-        ("GET", "/app.js") => {
-            match fs::read(state.ui_dir.join("app.js")) {
-                Ok(bytes) => write_response(&mut stream, "200 OK", "application/javascript; charset=utf-8", &bytes),
-                Err(_) => write_response(&mut stream, "404 Not Found", "text/plain", b"Not found"),
-            }
-        }
+        ("GET", "/tokens.css") => match fs::read(state.tokens_dir.join("tokens.css")) {
+            Ok(bytes) => write_response(&mut stream, "200 OK", "text/css; charset=utf-8", &bytes),
+            Err(_) => write_response(&mut stream, "404 Not Found", "text/plain", b"Not found"),
+        },
+        ("GET", "/app.js") => match fs::read(state.ui_dir.join("app.js")) {
+            Ok(bytes) => write_response(
+                &mut stream,
+                "200 OK",
+                "application/javascript; charset=utf-8",
+                &bytes,
+            ),
+            Err(_) => write_response(&mut stream, "404 Not Found", "text/plain", b"Not found"),
+        },
         ("GET", "/api/health") => {
             let fp = state.key_fingerprint.lock().ok().and_then(|g| g.clone());
             let body = format!(
@@ -308,13 +334,23 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
         }
         ("POST", "/api/compile") => {
             if !check_csrf(&headers, &state.csrf_token) {
-                write_response(&mut stream, "403 Forbidden", "application/json", b"{\"error\":\"Invalid CSRF token\"}");
+                write_response(
+                    &mut stream,
+                    "403 Forbidden",
+                    "application/json",
+                    b"{\"error\":\"Invalid CSRF token\"}",
+                );
                 return;
             }
             let code = match extract_json_string(&body, "code") {
                 Some(c) => c,
                 None => {
-                    write_response(&mut stream, "400 Bad Request", "application/json", b"{\"error\":\"Missing `code` field\"}");
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        b"{\"error\":\"Missing `code` field\"}",
+                    );
                     return;
                 }
             };
@@ -330,19 +366,34 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                         err.line,
                         json_escape(&err.message)
                     );
-                    write_response(&mut stream, "422 Unprocessable Entity", "application/json", resp.as_bytes());
+                    write_response(
+                        &mut stream,
+                        "422 Unprocessable Entity",
+                        "application/json",
+                        resp.as_bytes(),
+                    );
                 }
             }
         }
         ("POST", "/api/export-jlc") => {
             if !check_csrf(&headers, &state.csrf_token) {
-                write_response(&mut stream, "403 Forbidden", "application/json", b"{\"error\":\"Invalid CSRF token\"}");
+                write_response(
+                    &mut stream,
+                    "403 Forbidden",
+                    "application/json",
+                    b"{\"error\":\"Invalid CSRF token\"}",
+                );
                 return;
             }
             let code = match extract_json_string(&body, "code") {
                 Some(c) => c,
                 None => {
-                    write_response(&mut stream, "400 Bad Request", "application/json", b"{\"error\":\"Missing `code` field\"}");
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        b"{\"error\":\"Missing `code` field\"}",
+                    );
                     return;
                 }
             };
@@ -363,14 +414,27 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                     write_response(&mut stream, "200 OK", "application/json", resp.as_bytes());
                 }
                 Err(err) => {
-                    let resp = format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&err.message));
-                    write_response(&mut stream, "422 Unprocessable Entity", "application/json", resp.as_bytes());
+                    let resp = format!(
+                        "{{\"ok\":false,\"error\":\"{}\"}}",
+                        json_escape(&err.message)
+                    );
+                    write_response(
+                        &mut stream,
+                        "422 Unprocessable Entity",
+                        "application/json",
+                        resp.as_bytes(),
+                    );
                 }
             }
         }
         ("POST", "/api/ai/validate-key") => {
             if !check_csrf(&headers, &state.csrf_token) {
-                write_response(&mut stream, "403 Forbidden", "application/json", b"{\"error\":\"Invalid CSRF token\"}");
+                write_response(
+                    &mut stream,
+                    "403 Forbidden",
+                    "application/json",
+                    b"{\"error\":\"Invalid CSRF token\"}",
+                );
                 return;
             }
             let base_url = extract_json_string(&body, "baseUrl").unwrap_or_default();
@@ -379,11 +443,21 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
 
             if let Err(err) = security::validate_byok_base_url(&base_url, allow_ollama) {
                 let resp = format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&err.0));
-                write_response(&mut stream, "400 Bad Request", "application/json", resp.as_bytes());
+                write_response(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    resp.as_bytes(),
+                );
                 return;
             }
             if raw_key.trim().is_empty() && !allow_ollama {
-                write_response(&mut stream, "400 Bad Request", "application/json", b"{\"ok\":false,\"error\":\"API key cannot be empty\"}");
+                write_response(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    b"{\"ok\":false,\"error\":\"API key cannot be empty\"}",
+                );
                 return;
             }
             let fp = if raw_key.trim().is_empty() {
@@ -397,7 +471,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             let resp = format!("{{\"ok\":true,\"fingerprint\":\"{}\"}}", json_escape(&fp));
             write_response(&mut stream, "200 OK", "application/json", resp.as_bytes());
         }
-        _ => write_response(&mut stream, "404 Not Found", "application/json", b"{\"error\":\"Not found\"}"),
+        _ => write_response(
+            &mut stream,
+            "404 Not Found",
+            "application/json",
+            b"{\"error\":\"Not found\"}",
+        ),
     }
 }
 
@@ -436,10 +515,8 @@ fn main() {
 
     println!("CircuitForge listening strictly on http://{}", addr);
 
-    for incoming in listener.incoming() {
-        if let Ok(stream) = incoming {
-            let st = Arc::clone(&state);
-            thread::spawn(move || handle_client(stream, st));
-        }
+    for stream in listener.incoming().flatten() {
+        let st = Arc::clone(&state);
+        thread::spawn(move || handle_client(stream, st));
     }
 }

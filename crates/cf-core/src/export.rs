@@ -1,7 +1,7 @@
 //! JLCPCB Manufacturing Exporter: RS-274X Gerbers, Excellon Drill, BOM.csv, CPL.csv.
 
-use std::collections::BTreeMap;
 use crate::ir::CircuitDoc;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JlcExportBundle {
@@ -31,7 +31,10 @@ pub fn generate_jlc_export(doc: &CircuitDoc) -> JlcExportBundle {
     let edge_cuts_gbr = format!(
         "{}D10*\nX0Y0D02*\nX{}Y0D01*\nX{}Y{}D01*\nX0Y{}D01*\nX0Y0D01*\nM02*\n",
         gerber_header("Edge.Cuts"),
-        w, w, h, h
+        w,
+        w,
+        h,
+        h
     );
 
     // 2. F.Cu.gbr & B.Cu.gbr

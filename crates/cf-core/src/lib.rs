@@ -40,8 +40,16 @@ export default function PowerSupply() {
         assert_eq!(doc.vias.len(), 1);
 
         let report = drc::run_drc(&doc);
-        assert_eq!(report.errors, 0, "Expected 0 DRC errors, got {:?}", report.issues);
-        assert_eq!(report.warnings, 0, "Expected 0 DRC warnings, got {:?}", report.issues);
+        assert_eq!(
+            report.errors, 0,
+            "Expected 0 DRC errors, got {:?}",
+            report.issues
+        );
+        assert_eq!(
+            report.warnings, 0,
+            "Expected 0 DRC warnings, got {:?}",
+            report.issues
+        );
     }
 
     #[test]

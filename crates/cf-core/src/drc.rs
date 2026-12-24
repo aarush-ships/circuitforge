@@ -1,7 +1,7 @@
 //! Deterministic DRC & JLCDFM validation engine.
 
-use std::collections::HashSet;
 use crate::ir::CircuitDoc;
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Severity {
@@ -25,7 +25,7 @@ pub struct DrcReport {
 }
 
 const MIN_TRACE_WIDTH_MM: f64 = 0.127; // JLCPCB 5 mil standard minimum
-const MIN_VIA_DRILL_MM: f64 = 0.30;    // JLCPCB 2-layer standard free via drill
+const MIN_VIA_DRILL_MM: f64 = 0.30; // JLCPCB 2-layer standard free via drill
 const MIN_ANNULAR_RING_MM: f64 = 0.125; // Prevents the 0.05 mm JLCDFM annular-ring failure
 const MIN_ENCLOSURE_CLEARANCE_MM: f64 = 0.5;
 
@@ -93,7 +93,10 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
                 code: "JLC-LCSC-MISSING".to_string(),
                 severity: Severity::Warning,
                 target: comp.id.clone(),
-                message: format!("Component `{}` has no valid LCSC part number (Cxxxxx)", comp.id),
+                message: format!(
+                    "Component `{}` has no valid LCSC part number (Cxxxxx)",
+                    comp.id
+                ),
             });
         }
     }
@@ -111,9 +114,14 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
                 ),
             });
         }
-        if trace.x1 < 0.0 || trace.x2 < 0.0 || trace.y1 < 0.0 || trace.y2 < 0.0
-            || trace.x1 > doc.board.width_mm || trace.x2 > doc.board.width_mm
-            || trace.y1 > doc.board.height_mm || trace.y2 > doc.board.height_mm
+        if trace.x1 < 0.0
+            || trace.x2 < 0.0
+            || trace.y1 < 0.0
+            || trace.y2 < 0.0
+            || trace.x1 > doc.board.width_mm
+            || trace.x2 > doc.board.width_mm
+            || trace.y1 > doc.board.height_mm
+            || trace.y2 > doc.board.height_mm
         {
             issues.push(DrcIssue {
                 code: "DRC-TRACE-BOUNDS".to_string(),
@@ -183,8 +191,14 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
         }
     }
 
-    let errors = issues.iter().filter(|i| i.severity == Severity::Error).count();
-    let warnings = issues.iter().filter(|i| i.severity == Severity::Warning).count();
+    let errors = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .count();
+    let warnings = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Warning)
+        .count();
 
     DrcReport {
         errors,

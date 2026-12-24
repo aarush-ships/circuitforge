@@ -83,16 +83,13 @@ pub struct CircuitDoc {
 
 /// Extract attribute `key="value"` or `key='value'` or `key={number}` from a tag line.
 fn extract_attr(line: &str, key: &str) -> Option<String> {
-    let patterns = [
-        format!("{}=", key),
-    ];
+    let patterns = [format!("{}=", key)];
     for pat in &patterns {
         let mut search_from = 0;
         while let Some(rel_idx) = line[search_from..].find(pat) {
             let idx = search_from + rel_idx;
             // Ensure boundary before key (whitespace or '<')
-            let valid_prefix = idx == 0
-                || matches!(line.as_bytes()[idx - 1], b' ' | b'\t' | b'<');
+            let valid_prefix = idx == 0 || matches!(line.as_bytes()[idx - 1], b' ' | b'\t' | b'<');
             if !valid_prefix {
                 search_from = idx + pat.len();
                 continue;
@@ -128,10 +125,7 @@ fn parse_f64_attr(line: &str, key: &str, default: f64, lineno: usize) -> Result<
 }
 
 fn parse_size_pair(raw: &str, lineno: usize) -> Result<(f64, f64), ParseError> {
-    let cleaned = raw
-        .trim()
-        .trim_start_matches('[')
-        .trim_end_matches(']');
+    let cleaned = raw.trim().trim_start_matches('[').trim_end_matches(']');
     let mut parts = cleaned.split(',');
     let w_str = parts.next().ok_or_else(|| ParseError {
         line: lineno,
@@ -152,7 +146,10 @@ fn parse_size_pair(raw: &str, lineno: usize) -> Result<(f64, f64), ParseError> {
     if w <= 0.0 || h <= 0.0 || w > 500.0 || h > 500.0 {
         return Err(ParseError {
             line: lineno,
-            message: format!("Board dimensions out of valid range (1..500 mm): [{}, {}]", w, h),
+            message: format!(
+                "Board dimensions out of valid range (1..500 mm): [{}, {}]",
+                w, h
+            ),
         });
     }
     Ok((w, h))
@@ -228,10 +225,20 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
         }
         for segment in trimmed.split("><") {
             let mut seg = segment.trim().to_string();
-            if !seg.starts_with('<') && seg.contains('=') || seg.starts_with("Board") || seg.starts_with("Via") || seg.starts_with("IC") || seg.starts_with("Trace") || seg.starts_with("Enclosure") || seg.starts_with("Connector") || seg.starts_with("Resistor") || seg.starts_with("Capacitor") || seg.starts_with("LED") || seg.starts_with("Header") {
-                if !seg.starts_with('<') {
-                    seg.insert(0, '<');
-                }
+            if !seg.starts_with('<')
+                && (seg.contains('=')
+                    || seg.starts_with("Board")
+                    || seg.starts_with("Via")
+                    || seg.starts_with("IC")
+                    || seg.starts_with("Trace")
+                    || seg.starts_with("Enclosure")
+                    || seg.starts_with("Connector")
+                    || seg.starts_with("Resistor")
+                    || seg.starts_with("Capacitor")
+                    || seg.starts_with("LED")
+                    || seg.starts_with("Header"))
+            {
+                seg.insert(0, '<');
             }
             if !seg.ends_with('>') {
                 seg.push('>');
@@ -274,9 +281,12 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
         }
 
         if line.starts_with("<Enclosure ") {
-            enclosure.enabled = extract_attr(line, "enabled").map(|v| v != "false").unwrap_or(true);
+            enclosure.enabled = extract_attr(line, "enabled")
+                .map(|v| v != "false")
+                .unwrap_or(true);
             enclosure.wall_mm = parse_f64_attr(line, "wall", enclosure.wall_mm, lineno)?;
-            enclosure.clearance_mm = parse_f64_attr(line, "clearance", enclosure.clearance_mm, lineno)?;
+            enclosure.clearance_mm =
+                parse_f64_attr(line, "clearance", enclosure.clearance_mm, lineno)?;
             enclosure.height_mm = parse_f64_attr(line, "height", enclosure.height_mm, lineno)?;
             if let Some(style) = extract_attr(line, "style") {
                 enclosure.style = style;
@@ -292,7 +302,15 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
             let y2 = parse_f64_attr(line, "y2", 0.0, lineno)?;
             let width_mm = parse_f64_attr(line, "width", 0.25, lineno)?;
             let layer = extract_attr(line, "layer").unwrap_or_else(|| "F.Cu".to_string());
-            traces.push(TraceSpec { net, x1, y1, x2, y2, width_mm, layer });
+            traces.push(TraceSpec {
+                net,
+                x1,
+                y1,
+                x2,
+                y2,
+                width_mm,
+                layer,
+            });
             continue;
         }
 
@@ -302,7 +320,13 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
             let y_mm = parse_f64_attr(line, "y", 0.0, lineno)?;
             let drill_mm = parse_f64_attr(line, "drill", 0.3, lineno)?;
             let pad_mm = parse_f64_attr(line, "pad", 0.6, lineno)?;
-            vias.push(ViaSpec { net, x_mm, y_mm, drill_mm, pad_mm });
+            vias.push(ViaSpec {
+                net,
+                x_mm,
+                y_mm,
+                drill_mm,
+                pad_mm,
+            });
             continue;
         }
 
