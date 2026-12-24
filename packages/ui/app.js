@@ -49,6 +49,45 @@ export default function PowerSupply() {
 
   editor.value = INITIAL_CODE;
 
+  // Transport: inside the Tauri app (Windows, macOS, Android) call the Rust
+  // commands directly; in a browser or VS Code, talk to cf-server over HTTP.
+  // Both return the same JSON shape (see crates/cf-api).
+  const TAURI = window.__TAURI__ && window.__TAURI__.core ? window.__TAURI__.core : null;
+
+  async function httpJson(url, options) {
+    const res = await fetch(url, options);
+    return res.json();
+  }
+
+  const api = {
+    compile: async function (code) {
+      if (TAURI) return JSON.parse(await TAURI.invoke("compile_circuit", { code: code }));
+      return httpJson("/api/compile", { method: "POST", headers: apiHeaders(), body: JSON.stringify({ code: code }) });
+    },
+    exportJlc: async function (code) {
+      if (TAURI) return JSON.parse(await TAURI.invoke("export_jlc", { code: code }));
+      return httpJson("/api/export-jlc", { method: "POST", headers: apiHeaders(), body: JSON.stringify({ code: code }) });
+    },
+    parts: async function (query, basicOnly) {
+      if (TAURI) return JSON.parse(await TAURI.invoke("search_parts", { query: query, basicOnly: basicOnly }));
+      return httpJson("/api/parts?q=" + encodeURIComponent(query) + "&basic=" + (basicOnly ? "1" : "0"));
+    },
+    saveKey: async function (baseUrl, apiKey, allowLocalOllama) {
+      if (TAURI) {
+        let provider = "custom";
+        try { provider = new URL(baseUrl).hostname; } catch (e) { /* keep "custom" */ }
+        return JSON.parse(await TAURI.invoke("save_byok_key", {
+          provider: provider, baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama,
+        }));
+      }
+      return httpJson("/api/ai/validate-key", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify({ baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama }),
+      });
+    },
+  };
+
   function apiHeaders() {
     return {
       "Content-Type": "application/json",
@@ -62,12 +101,7 @@ export default function PowerSupply() {
 
   async function compileCode() {
     try {
-      const res = await fetch("/api/compile", {
-        method: "POST",
-        headers: apiHeaders(),
-        body: JSON.stringify({ code: editor.value }),
-      });
-      const data = await res.json();
+      const data = await api.compile(editor.value);
       if (!data.ok) {
         updateDrcUi({ errors: 1, warnings: 0, issues: [{ code: "PARSE", severity: "error", target: "Line " + data.line, message: data.error }] });
         return;
@@ -80,7 +114,7 @@ export default function PowerSupply() {
       updateDrcUi(data.drc);
       renderFrame();
     } catch (err) {
-      updateDrcUi({ errors: 1, warnings: 0, issues: [{ code: "NET", severity: "error", target: "Server", message: String(err) }] });
+      updateDrcUi({ errors: 1, warnings: 0, issues: [{ code: "NET", severity: "error", target: TAURI ? "App" : "Server", message: String(err) }] });
     }
   }
 
@@ -111,10 +145,19 @@ export default function PowerSupply() {
 
   async function loadParts() {
     const q = document.getElementById("part-search").value;
-    const basic = document.getElementById("chk-basic").checked ? "1" : "0";
-    const res = await fetch("/api/parts?q=" + encodeURIComponent(q) + "&basic=" + basic);
-    const data = await res.json();
+    const basic = document.getElementById("chk-basic").checked;
     const list = document.getElementById("part-list");
+    let data;
+    try {
+      data = await api.parts(q, basic);
+    } catch (err) {
+      clearNode(list);
+      const row = document.createElement("div");
+      row.className = "cf-part-sub";
+      row.textContent = "Parts catalog unavailable: " + String(err);
+      list.appendChild(row);
+      return;
+    }
     clearNode(list);
     data.parts.slice(0, 6).forEach(function (p) {
       const row = document.createElement("div");
@@ -548,13 +591,13 @@ export default function PowerSupply() {
     const baseUrl = document.getElementById("provider-select").value;
     const apiKey = document.getElementById("vault-key-input").value;
     const allowLocalOllama = baseUrl.indexOf("127.0.0.1") !== -1;
-    const res = await fetch("/api/ai/validate-key", {
-      method: "POST",
-      headers: apiHeaders(),
-      body: JSON.stringify({ baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama }),
-    });
-    const data = await res.json();
     const msg = document.getElementById("vault-msg");
+    let data;
+    try {
+      data = await api.saveKey(baseUrl, apiKey, allowLocalOllama);
+    } catch (err) {
+      data = { ok: false, error: String(err) };
+    }
     if (!data.ok) {
       msg.textContent = "Blocked: " + data.error;
       msg.style.color = "var(--cf-alert-red)";
@@ -567,13 +610,18 @@ export default function PowerSupply() {
   });
 
   document.getElementById("btn-export").addEventListener("click", async function () {
-    const res = await fetch("/api/export-jlc", {
-      method: "POST",
-      headers: apiHeaders(),
-      body: JSON.stringify({ code: editor.value }),
-    });
-    const data = await res.json();
-    if (!data.ok) return;
+    let data;
+    try {
+      data = await api.exportJlc(editor.value);
+    } catch (err) {
+      data = { ok: false, error: String(err) };
+    }
+    if (!data.ok) {
+      document.getElementById("export-summary").textContent = "Export failed: " + (data.error || "unknown error");
+      document.getElementById("export-preview").textContent = "";
+      document.getElementById("modal-export").hidden = false;
+      return;
+    }
     document.getElementById("export-summary").textContent =
       "DRC Errors: " + data.drcErrors + " — Ready files: Edge.Cuts.gbr, F.Cu.gbr, B.Cu.gbr, drill.drl, BOM.csv, CPL.csv";
     document.getElementById("export-preview").textContent =

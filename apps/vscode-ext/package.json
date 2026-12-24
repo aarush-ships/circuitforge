@@ -2,7 +2,7 @@
   "name": "circuitforge-vscode",
   "displayName": "CircuitForge 3D Circuit & PCB Preview",
   "description": "Lightweight split-pane 3D PCB, enclosure, DRC, and BYOK AI preview for declarative .tsx circuits inside VS Code.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "aarush-ships",
   "license": "MIT",
   "repository": {
@@ -12,8 +12,13 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Visualization", "Other"],
-  "activationEvents": ["onCommand:circuitforge.openPreview"],
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:circuitforge.openPreview"
+  ],
   "main": "./extension.js",
   "contributes": {
     "commands": [
@@ -21,6 +26,26 @@
         "command": "circuitforge.openPreview",
         "title": "CircuitForge: Open Live 3D Circuit Preview"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "CircuitForge",
+      "properties": {
+        "circuitforge.port": {
+          "type": "number",
+          "default": 47821,
+          "description": "Port cf-server listens on (127.0.0.1 only)."
+        },
+        "circuitforge.serverPath": {
+          "type": "string",
+          "default": "cf-server",
+          "description": "Path to the cf-server binary, used when the server isn't already running."
+        },
+        "circuitforge.autoStartServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start cf-server automatically when opening the preview."
+        }
+      }
+    }
   }
 }

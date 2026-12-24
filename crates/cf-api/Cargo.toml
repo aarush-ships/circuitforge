@@ -1,0 +1,10 @@
+[package]
+name = "cf-api"
+version = "1.0.1"
+edition = "2021"
+license = "MIT"
+description = "Shared JSON API layer for CircuitForge, used by both cf-server (browser/VS Code) and the Tauri desktop/Android app"
+
+[dependencies]
+cf-core = { path = "../cf-core" }
+cf-parts = { path = "../cf-parts" }

@@ -1,6 +1,6 @@
 [package]
 name = "cf-server"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "MIT"
 description = "Zero-dependency Rust 127.0.0.1 loopback server for CircuitForge desktop & browser workbench"
@@ -8,3 +8,4 @@ description = "Zero-dependency Rust 127.0.0.1 loopback server for CircuitForge d
 [dependencies]
 cf-core = { path = "../cf-core" }
 cf-parts = { path = "../cf-parts" }
+cf-api = { path = "../cf-api" }

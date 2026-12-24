@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/cf-core",
     "crates/cf-parts",
+    "crates/cf-api",
     "crates/cf-server",
 ]
 exclude = [
