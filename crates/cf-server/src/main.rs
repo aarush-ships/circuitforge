@@ -376,6 +376,50 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                 Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
             }
         }
+        ("POST", "/api/export-jlc-zip") => {
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
+            }
+            match serde_json::from_str::<CodeRequest>(&req.body) {
+                Ok(payload) => match cf_api::export_jlc_zip(&payload.code) {
+                    Ok((bytes, filename)) => {
+                        let header = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Disposition: attachment; filename=\"{filename}\"\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
+                            bytes.len()
+                        );
+                        if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(&bytes)) {
+                            if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
+                                eprintln!("cf-server write zip error: {e}");
+                            }
+                        }
+                    }
+                    Err(resp) => send_api(&mut stream, &resp),
+                },
+                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+            }
+        }
+        ("POST", "/api/export-step") => {
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
+            }
+            match serde_json::from_str::<CodeRequest>(&req.body) {
+                Ok(payload) => match cf_api::export_step(&payload.code) {
+                    Ok((step, filename)) => {
+                        let header = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/step; charset=utf-8\r\nContent-Disposition: attachment; filename=\"{filename}\"\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
+                            step.len()
+                        );
+                        if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(step.as_bytes())) {
+                            if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
+                                eprintln!("cf-server write step error: {e}");
+                            }
+                        }
+                    }
+                    Err(resp) => send_api(&mut stream, &resp),
+                },
+                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+            }
+        }
         ("POST", "/api/ai/verify-key") => {
             if !require_mutating_guards(&mut stream, &req.headers, &state) {
                 return;

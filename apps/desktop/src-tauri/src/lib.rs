@@ -25,6 +25,44 @@ fn export_jlc(code: String) -> String {
 }
 
 #[tauri::command]
+fn export_jlc_zip(code: String) -> String {
+    match cf_api::export_jlc_zip(&code) {
+        Ok((bytes, filename)) => {
+            const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut b64 = String::with_capacity(bytes.len().div_ceil(3) * 4);
+            for chunk in bytes.chunks(3) {
+                let b0 = chunk[0] as u32;
+                let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+                let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+                let n = (b0 << 16) | (b1 << 8) | b2;
+                b64.push(TBL[((n >> 18) & 63) as usize] as char);
+                b64.push(TBL[((n >> 12) & 63) as usize] as char);
+                b64.push(if chunk.len() > 1 { TBL[((n >> 6) & 63) as usize] as char } else { '=' });
+                b64.push(if chunk.len() > 2 { TBL[(n & 63) as usize] as char } else { '=' });
+            }
+            format!(
+                "{{\"ok\":true,\"filename\":\"{}\",\"zipBase64\":\"{}\"}}",
+                cf_api::json_escape(&filename),
+                b64
+            )
+        }
+        Err(resp) => resp.body,
+    }
+}
+
+#[tauri::command]
+fn export_step(code: String) -> String {
+    match cf_api::export_step(&code) {
+        Ok((step, filename)) => format!(
+            "{{\"ok\":true,\"filename\":\"{}\",\"step\":\"{}\"}}",
+            cf_api::json_escape(&filename),
+            cf_api::json_escape(&step)
+        ),
+        Err(resp) => resp.body,
+    }
+}
+
+#[tauri::command]
 fn search_parts(query: String, basic_only: bool) -> String {
     cf_api::parts(&query, basic_only).body
 }
@@ -131,6 +169,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             compile_circuit,
             export_jlc,
+            export_jlc_zip,
+            export_step,
             search_parts,
             save_byok_key,
             delete_byok_key,

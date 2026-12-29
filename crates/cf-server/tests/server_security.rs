@@ -172,3 +172,42 @@ fn parses_valid_json_with_serde_and_rejects_malformed_json() {
     );
     assert!(bad_csrf.starts_with("HTTP/1.1 403"), "bad csrf must 403: {bad_csrf}");
 }
+
+#[test]
+fn export_zip_and_step_endpoints_return_real_artifacts() {
+    let srv = spawn_server();
+    let token = fetch_csrf(srv.port);
+    let body = serde_json::json!({
+        "code": "<Board size={[50, 40]} layers={2}><Enclosure wall={2.0} clearance={1.0} height={14.0} /><MountingHole x={4} y={4} drill={3.2} /><Resistor id=\"R1\" value=\"10k\" lcsc=\"C17414\" package=\"0805\" x={20} y={20} /></Board>"
+    })
+    .to_string();
+
+    // Verify ZIP magic bytes
+    let mut stream = TcpStream::connect(("127.0.0.1", srv.port)).expect("connect");
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let req = format!(
+        "POST /api/export-jlc-zip HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://127.0.0.1:{}\r\nX-CF-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        srv.port, srv.port, body.len()
+    );
+    stream.write_all(req.as_bytes()).unwrap();
+    let mut zip_resp = Vec::new();
+    stream.read_to_end(&mut zip_resp).unwrap();
+    let sep = zip_resp.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&zip_resp[..sep]);
+    let zip_body = &zip_resp[sep + 4..];
+    assert!(head.starts_with("HTTP/1.1 200 OK"), "head={head}");
+    assert!(head.contains("application/zip"), "head={head}");
+    assert!(zip_body.starts_with(b"PK\x03\x04"), "expected real ZIP magic bytes");
+
+    // Verify STEP ISO-10303-21 output
+    let step_resp = raw_http(
+        srv.port,
+        &format!(
+            "POST /api/export-step HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://127.0.0.1:{}\r\nX-CF-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            srv.port, srv.port, body.len()
+        ),
+    );
+    assert!(step_resp.starts_with("HTTP/1.1 200 OK"), "step={step_resp}");
+    assert!(step_resp.contains("ISO-10303-21;"), "step missing ISO-10303-21 header");
+    assert!(step_resp.contains("MANIFOLD_SOLID_BREP"), "step missing B-Rep solid");
+}

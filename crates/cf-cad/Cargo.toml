@@ -1,0 +1,13 @@
+[package]
+name = "cf-cad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Parametric PCB + enclosure STEP AP203/AP214 exporter built on truck-modeling and truck-stepio (Apache-2.0)"
+
+[dependencies]
+cf-core = { path = "../cf-core" }
+thiserror = "1"
+truck-modeling = "0.6.0"
+truck-stepio = "0.3.0"

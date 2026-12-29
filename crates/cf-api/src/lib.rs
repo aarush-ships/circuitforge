@@ -1,11 +1,13 @@
 //! Shared JSON API for CircuitForge.
 //!
 //! `cf-server` (browser + VS Code) and the Tauri shell (Windows, macOS, Android)
-//! both answer the UI through these functions, so every frontend gets exactly the
-//! same response shape.
+//! both answer the UI through these functions, so every frontend gets identical responses.
 
+use cf_core::ir::footprint_pads;
 use cf_core::{drc, export, ir, security};
 use cf_parts::search_parts;
+use serde::Serialize;
+use std::collections::BTreeMap;
 
 /// A JSON body plus the HTTP status `cf-server` should send with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,19 +30,8 @@ impl ApiResponse {
 
 /// Escape a string for inclusion inside a JSON string literal.
 pub fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
+    let encoded = serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string());
+    encoded[1..encoded.len() - 1].to_string()
 }
 
 /// Decode an `application/x-www-form-urlencoded` / `encodeURIComponent` value.
@@ -76,80 +67,208 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn serialize_compile_json(doc: &ir::CircuitDoc, report: &drc::DrcReport) -> String {
-    let mut comps = String::from("[");
-    for (i, c) in doc.components.iter().enumerate() {
-        if i > 0 {
-            comps.push(',');
-        }
-        comps.push_str(&format!(
-            "{{\"id\":\"{}\",\"kind\":\"{}\",\"part\":\"{}\",\"lcsc\":\"{}\",\"package\":\"{}\",\"x\":{:.3},\"y\":{:.3},\"rot\":{:.1},\"layer\":\"{}\",\"w\":{:.2},\"d\":{:.2},\"h\":{:.2},\"cplVerified\":{}}}",
-            json_escape(&c.id), json_escape(&c.kind), json_escape(&c.part), json_escape(&c.lcsc),
-            json_escape(&c.package), c.x_mm, c.y_mm, c.rot_deg, json_escape(&c.layer),
-            c.width_mm, c.depth_mm, c.height_mm, c.cpl_verified
-        ));
-    }
-    comps.push(']');
-
-    let mut traces = String::from("[");
-    for (i, t) in doc.traces.iter().enumerate() {
-        if i > 0 {
-            traces.push(',');
-        }
-        traces.push_str(&format!(
-            "{{\"net\":\"{}\",\"x1\":{:.3},\"y1\":{:.3},\"x2\":{:.3},\"y2\":{:.3},\"width\":{:.3},\"layer\":\"{}\"}}",
-            json_escape(&t.net), t.x1, t.y1, t.x2, t.y2, t.width_mm, json_escape(&t.layer)
-        ));
-    }
-    traces.push(']');
-
-    let mut vias = String::from("[");
-    for (i, v) in doc.vias.iter().enumerate() {
-        if i > 0 {
-            vias.push(',');
-        }
-        vias.push_str(&format!(
-            "{{\"net\":\"{}\",\"x\":{:.3},\"y\":{:.3},\"drill\":{:.3},\"pad\":{:.3}}}",
-            json_escape(&v.net),
-            v.x_mm,
-            v.y_mm,
-            v.drill_mm,
-            v.pad_mm
-        ));
-    }
-    vias.push(']');
-
-    let mut issues = String::from("[");
-    for (i, iss) in report.issues.iter().enumerate() {
-        if i > 0 {
-            issues.push(',');
-        }
-        let sev = match iss.severity {
-            drc::Severity::Error => "error",
-            drc::Severity::Warning => "warning",
-        };
-        issues.push_str(&format!(
-            "{{\"code\":\"{}\",\"severity\":\"{}\",\"target\":\"{}\",\"message\":\"{}\"}}",
-            json_escape(&iss.code),
-            sev,
-            json_escape(&iss.target),
-            json_escape(&iss.message)
-        ));
-    }
-    issues.push(']');
-
-    format!(
-        "{{\"ok\":true,\"name\":\"{}\",\"board\":{{\"w\":{:.2},\"h\":{:.2},\"thickness\":{:.2},\"layers\":{},\"mask\":\"{}\"}},\"enclosure\":{{\"enabled\":{},\"wall\":{:.2},\"clearance\":{:.2},\"height\":{:.2},\"style\":\"{}\"}},\"components\":{},\"traces\":{},\"vias\":{},\"drc\":{{\"errors\":{},\"warnings\":{},\"issues\":{}}}}}",
-        json_escape(&doc.name),
-        doc.board.width_mm, doc.board.height_mm, doc.board.thickness_mm, doc.board.layers,
-        json_escape(&doc.board.mask_color),
-        doc.enclosure.enabled, doc.enclosure.wall_mm, doc.enclosure.clearance_mm, doc.enclosure.height_mm,
-        json_escape(&doc.enclosure.style),
-        comps, traces, vias, report.errors, report.warnings, issues
-    )
+#[derive(Serialize)]
+struct PadJson {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    #[serde(rename = "isTht")]
+    is_tht: bool,
+    drill: f64,
 }
 
-/// Parse a circuit and run DRC. Mirrors `POST /api/compile`.
+#[derive(Serialize)]
+struct ComponentJson<'a> {
+    id: &'a str,
+    kind: &'a str,
+    part: &'a str,
+    lcsc: &'a str,
+    package: &'a str,
+    x: f64,
+    y: f64,
+    rot: f64,
+    layer: &'a str,
+    w: f64,
+    d: f64,
+    h: f64,
+    #[serde(rename = "cplVerified")]
+    cpl_verified: bool,
+    dnp: bool,
+    nets: &'a [String],
+    pads: Vec<PadJson>,
+}
+
+fn rotate_pt(x: f64, y: f64, rot_deg: f64) -> (f64, f64) {
+    let rad = rot_deg.to_radians();
+    let (s, c) = rad.sin_cos();
+    (x * c - y * s, x * s + y * c)
+}
+
+fn serialize_compile_json(doc: &ir::CircuitDoc, report: &drc::DrcReport) -> String {
+    let comps: Vec<ComponentJson<'_>> = doc
+        .components
+        .iter()
+        .map(|c| {
+            let pads = footprint_pads(c)
+                .into_iter()
+                .map(|p| {
+                    let (rx, ry) = rotate_pt(p.rel_x, p.rel_y, c.rot_deg);
+                    let norm = c.rot_deg.rem_euclid(180.0);
+                    let (pw, ph) = if (norm - 90.0).abs() <= 45.0 {
+                        (p.h, p.w)
+                    } else {
+                        (p.w, p.h)
+                    };
+                    PadJson {
+                        x: c.x_mm + rx,
+                        y: c.y_mm + ry,
+                        w: pw,
+                        h: ph,
+                        is_tht: p.is_tht,
+                        drill: p.drill_mm,
+                    }
+                })
+                .collect();
+            ComponentJson {
+                id: &c.id,
+                kind: &c.kind,
+                part: &c.part,
+                lcsc: &c.lcsc,
+                package: &c.package,
+                x: c.x_mm,
+                y: c.y_mm,
+                rot: c.rot_deg,
+                layer: &c.layer,
+                w: c.width_mm,
+                d: c.depth_mm,
+                h: c.height_mm,
+                cpl_verified: c.cpl_verified,
+                dnp: c.dnp,
+                nets: &c.nets,
+                pads,
+            }
+        })
+        .collect();
+
+    let traces: Vec<serde_json::Value> = doc
+        .traces
+        .iter()
+        .map(|t| {
+            serde_json::json!({
+                "net": t.net,
+                "x1": t.x1,
+                "y1": t.y1,
+                "x2": t.x2,
+                "y2": t.y2,
+                "width": t.width_mm,
+                "layer": t.layer,
+            })
+        })
+        .collect();
+
+    let vias: Vec<serde_json::Value> = doc
+        .vias
+        .iter()
+        .map(|v| {
+            serde_json::json!({
+                "net": v.net,
+                "x": v.x_mm,
+                "y": v.y_mm,
+                "drill": v.drill_mm,
+                "pad": v.pad_mm,
+            })
+        })
+        .collect();
+
+    let mounting_holes: Vec<serde_json::Value> = doc
+        .mounting_holes
+        .iter()
+        .map(|m| {
+            serde_json::json!({
+                "x": m.x_mm,
+                "y": m.y_mm,
+                "drill": m.drill_mm,
+                "pad": m.pad_mm,
+            })
+        })
+        .collect();
+
+    let issues: Vec<serde_json::Value> = report
+        .issues
+        .iter()
+        .map(|iss| {
+            let sev = match iss.severity {
+                drc::Severity::Error => "error",
+                drc::Severity::Warning => "warning",
+            };
+            serde_json::json!({
+                "code": iss.code,
+                "severity": sev,
+                "target": iss.target,
+                "message": iss.message,
+            })
+        })
+        .collect();
+
+    let swaps: Vec<serde_json::Value> = report
+        .pcba_lint
+        .swaps
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "refs": s.refs,
+                "currentLcsc": s.current_lcsc,
+                "value": s.value,
+                "package": s.package,
+                "swapLcsc": s.swap_lcsc,
+                "swapTier": s.swap_tier,
+                "swapStock": s.swap_stock,
+                "savings": s.savings,
+            })
+        })
+        .collect();
+
+    serde_json::json!({
+        "ok": true,
+        "name": doc.name,
+        "board": {
+            "w": doc.board.width_mm,
+            "h": doc.board.height_mm,
+            "thickness": doc.board.thickness_mm,
+            "layers": doc.board.layers,
+            "mask": doc.board.mask_color,
+        },
+        "enclosure": {
+            "enabled": doc.enclosure.enabled,
+            "wall": doc.enclosure.wall_mm,
+            "clearance": doc.enclosure.clearance_mm,
+            "height": doc.enclosure.height_mm,
+            "style": doc.enclosure.style,
+        },
+        "components": comps,
+        "traces": traces,
+        "vias": vias,
+        "mountingHoles": mounting_holes,
+        "drc": {
+            "errors": report.errors,
+            "warnings": report.warnings,
+            "issues": issues,
+            "pcba": {
+                "economicEligible": report.pcba_lint.economic_eligible,
+                "activeLines": report.pcba_lint.active_lines,
+                "estimatedSetupFee": report.pcba_lint.estimated_setup_fee,
+                "extendedCount": report.pcba_lint.extended_count,
+                "extendedFees": report.pcba_lint.extended_fees,
+                "potentialSavings": report.pcba_lint.potential_savings,
+                "swaps": swaps,
+            }
+        }
+    })
+    .to_string()
+}
+
+/// Parse a circuit and run DRC + `jlc-lint`. Mirrors `POST /api/compile`.
 pub fn compile(code: &str) -> ApiResponse {
     match ir::parse_circuit_tsx(code) {
         Ok(doc) => {
@@ -158,64 +277,110 @@ pub fn compile(code: &str) -> ApiResponse {
         }
         Err(err) => ApiResponse::err(
             422,
-            format!(
-                "{{\"ok\":false,\"line\":{},\"error\":\"{}\"}}",
-                err.line,
-                json_escape(&err.message)
-            ),
+            serde_json::json!({
+                "ok": false,
+                "line": err.line,
+                "error": err.message,
+            })
+            .to_string(),
         ),
     }
 }
 
-/// Generate Gerber, drill, BOM and CPL files. Mirrors `POST /api/export-jlc`.
+/// Generate full JLCPCB Gerber, Excellon PTH/NPTH, BOM and CPL files. Mirrors `POST /api/export-jlc`.
 pub fn export_jlc(code: &str) -> ApiResponse {
     match ir::parse_circuit_tsx(code) {
         Ok(doc) => {
             let report = drc::run_drc(&doc);
             let bundle = export::generate_jlc_export(&doc);
-            ApiResponse::ok(format!(
-                "{{\"ok\":true,\"drcErrors\":{},\"files\":{{\"Edge.Cuts.gbr\":\"{}\",\"F.Cu.gbr\":\"{}\",\"B.Cu.gbr\":\"{}\",\"drill.drl\":\"{}\",\"BOM.csv\":\"{}\",\"CPL.csv\":\"{}\"}}}}",
-                report.errors,
-                json_escape(&bundle.edge_cuts_gbr),
-                json_escape(&bundle.f_cu_gbr),
-                json_escape(&bundle.b_cu_gbr),
-                json_escape(&bundle.drill_drl),
-                json_escape(&bundle.bom_csv),
-                json_escape(&bundle.cpl_csv)
-            ))
+            let files: BTreeMap<String, &str> = bundle.all_files();
+            ApiResponse::ok(
+                serde_json::json!({
+                    "ok": true,
+                    "name": doc.name,
+                    "drcErrors": report.errors,
+                    "drcWarnings": report.warnings,
+                    "files": files,
+                })
+                .to_string(),
+            )
         }
         Err(err) => ApiResponse::err(
             422,
-            format!(
-                "{{\"ok\":false,\"error\":\"{}\"}}",
-                json_escape(&err.message)
-            ),
+            serde_json::json!({
+                "ok": false,
+                "line": err.line,
+                "error": err.message,
+            })
+            .to_string(),
         ),
     }
 }
 
+/// Generate a downloadable JLCPCB ZIP archive. Mirrors `POST /api/export-jlc-zip`.
+pub fn export_jlc_zip(code: &str) -> Result<(Vec<u8>, String), ApiResponse> {
+    let doc = ir::parse_circuit_tsx(code).map_err(|err| {
+        ApiResponse::err(
+            422,
+            serde_json::json!({ "ok": false, "line": err.line, "error": err.message }).to_string(),
+        )
+    })?;
+    let bytes = export::generate_jlc_zip(&doc).map_err(|e| {
+        ApiResponse::err(500, serde_json::json!({ "ok": false, "error": e }).to_string())
+    })?;
+    let safe_name: String = doc
+        .name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    let filename = format!("{}-jlc.zip", if safe_name.is_empty() { "circuit" } else { &safe_name });
+    Ok((bytes, filename))
+}
+
+/// Generate a real ISO-10303-21 STEP solid model. Mirrors `POST /api/export-step`.
+pub fn export_step(code: &str) -> Result<(String, String), ApiResponse> {
+    let doc = ir::parse_circuit_tsx(code).map_err(|err| {
+        ApiResponse::err(
+            422,
+            serde_json::json!({ "ok": false, "line": err.line, "error": err.message }).to_string(),
+        )
+    })?;
+    let step = cf_cad::export_step(&doc).map_err(|e| {
+        ApiResponse::err(422, serde_json::json!({ "ok": false, "error": e }).to_string())
+    })?;
+    let safe_name: String = doc
+        .name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    let filename = format!("{}.step", if safe_name.is_empty() { "circuit" } else { &safe_name });
+    Ok((step, filename))
+}
+
 /// Search the offline JLCPCB/LCSC catalog. Mirrors `GET /api/parts`.
-/// `query` must already be decoded.
 pub fn parts(query: &str, basic_only: bool) -> ApiResponse {
     let hits = search_parts(query, basic_only);
-    let mut out = String::from("{\"parts\":[");
-    for (i, p) in hits.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
-        out.push_str(&format!(
-            "{{\"lcsc\":\"{}\",\"mpn\":\"{}\",\"category\":\"{}\",\"package\":\"{}\",\"feeder\":\"{}\",\"jlcStock\":{},\"lcscStock\":{},\"priceUsd\":{:.4},\"cplOffset\":{:.1}}}",
-            json_escape(p.lcsc), json_escape(p.mpn), json_escape(p.category), json_escape(p.package),
-            json_escape(p.feeder_type), p.jlc_smt_stock, p.lcsc_retail_stock, p.unit_price_usd,
-            p.cpl_offset_deg
-        ));
-    }
-    out.push_str("]}");
-    ApiResponse::ok(out)
+    let list: Vec<serde_json::Value> = hits
+        .into_iter()
+        .map(|p| {
+            serde_json::json!({
+                "lcsc": p.lcsc,
+                "mpn": p.mpn,
+                "category": p.category,
+                "package": p.package,
+                "value": p.value,
+                "feeder": p.feeder_type,
+                "jlcStock": p.jlc_smt_stock,
+                "lcscStock": p.lcsc_retail_stock,
+                "priceUsd": p.unit_price_usd,
+                "cplOffset": p.cpl_offset_deg,
+            })
+        })
+        .collect();
+    ApiResponse::ok(serde_json::json!({ "parts": list }).to_string())
 }
 
 /// Check a BYOK provider URL and key and return the key fingerprint.
-/// Returns `Err(response)` with the JSON error body when the input is rejected.
 pub fn validate_key(
     base_url: &str,
     api_key: &str,
@@ -224,13 +389,13 @@ pub fn validate_key(
     if let Err(err) = security::validate_byok_base_url(base_url, allow_local_ollama) {
         return Err(ApiResponse::err(
             400,
-            format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&err.0)),
+            serde_json::json!({ "ok": false, "error": err.0 }).to_string(),
         ));
     }
     if api_key.trim().is_empty() && !allow_local_ollama {
         return Err(ApiResponse::err(
             400,
-            "{\"ok\":false,\"error\":\"API key cannot be empty\"}".to_string(),
+            serde_json::json!({ "ok": false, "error": "API key cannot be empty" }).to_string(),
         ));
     }
     Ok(if api_key.trim().is_empty() {
@@ -242,10 +407,7 @@ pub fn validate_key(
 
 /// JSON body for a successful key validation.
 pub fn key_ok_json(fingerprint: &str) -> String {
-    format!(
-        "{{\"ok\":true,\"fingerprint\":\"{}\"}}",
-        json_escape(fingerprint)
-    )
+    serde_json::json!({ "ok": true, "fingerprint": fingerprint }).to_string()
 }
 
 #[cfg(test)]
@@ -270,15 +432,18 @@ mod tests {
     }
 
     #[test]
-    fn compile_returns_full_scene() {
+    fn compile_returns_full_scene_with_pads_and_pcba_lint() {
         let r = compile(SAMPLE);
         assert!(r.is_ok(), "{}", r.body);
         for key in [
             "\"board\"",
             "\"components\"",
+            "\"pads\"",
             "\"traces\"",
             "\"vias\"",
+            "\"mountingHoles\"",
             "\"drc\"",
+            "\"pcba\"",
         ] {
             assert!(r.body.contains(key), "missing {key} in {}", r.body);
         }
@@ -288,22 +453,30 @@ mod tests {
     fn compile_error_is_422() {
         let r = compile("not a circuit");
         assert_eq!(r.status, 422);
-        assert!(r.body.starts_with("{\"ok\":false"));
+        assert!(r.body.starts_with("{\""));
+        assert!(r.body.contains("\"ok\":false"));
     }
 
     #[test]
-    fn export_lists_all_six_files() {
+    fn export_lists_all_jlc_layers_and_drills() {
         let r = export_jlc(SAMPLE);
         assert!(r.is_ok(), "{}", r.body);
         for f in [
             "Edge.Cuts.gbr",
             "F.Cu.gbr",
             "B.Cu.gbr",
-            "drill.drl",
+            "F.Mask.gbr",
+            "B.Mask.gbr",
+            "F.Paste.gbr",
+            "B.Paste.gbr",
+            "F.Silkscreen.gbr",
+            "B.Silkscreen.gbr",
+            "PTH.drl",
+            "NPTH.drl",
             "BOM.csv",
             "CPL.csv",
         ] {
-            assert!(r.body.contains(f));
+            assert!(r.body.contains(f), "missing {f}");
         }
     }
 

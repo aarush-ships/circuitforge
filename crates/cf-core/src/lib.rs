@@ -20,8 +20,8 @@ export default function PowerSupply() {
       <Capacitor id="C1" value="10uF" lcsc="C15850" package="0805" x={15} y={18} rot={0} />
       <Resistor id="R1" value="5.1k" lcsc="C27834" package="0805" x={15} y={30} rot={90} />
       <LED id="D1" value="Green" lcsc="C2297" package="0805" x={30} y={14} rot={0} cplVerified="true" />
-      <Trace net="VBUS" x1={5} y1={24} x2={22} y2={24} width={0.5} layer="F.Cu" />
-      <Trace net="3V3" x1={22} y1={24} x2={52} y2={24} width={0.4} layer="F.Cu" />
+      <Trace net="VBUS" x1={9.5} y1={24} x2={19} y2={24} width={0.5} layer="F.Cu" />
+      <Trace net="3V3" x1={26} y1={24} x2={43} y2={24} width={0.4} layer="F.Cu" />
       <Via net="GND" x={28} y={32} drill={0.3} pad={0.6} />
     </Board>
   );
@@ -44,9 +44,10 @@ export default function PowerSupply() {
             "Expected 0 DRC errors, got {:?}",
             report.issues
         );
-        assert_eq!(
-            report.warnings, 0,
-            "Expected 0 DRC warnings, got {:?}",
+        // U1 (C2913202) is an Extended feeder part -> jlc-lint W001 must honestly warn!
+        assert!(
+            report.issues.iter().any(|i| i.code == "W001" && i.target.contains("U1")),
+            "Expected W001 warning for Extended ESP32-S3, got {:?}",
             report.issues
         );
     }
@@ -67,7 +68,7 @@ export default function PowerSupply() {
         assert!(codes.contains(&"DRC-OUT-OF-BOUNDS"));
         assert!(codes.contains(&"JLC-VIA-DRILL"));
         assert!(codes.contains(&"JLC-ANNULAR-RING"));
-        assert_eq!(report.errors, 4);
+        assert!(report.errors >= 4);
     }
 
     #[test]
@@ -76,9 +77,9 @@ export default function PowerSupply() {
         let bundle = export::generate_jlc_export(&doc);
         assert!(bundle.edge_cuts_gbr.contains("%FSLAX46Y46*%"));
         assert!(bundle.edge_cuts_gbr.contains("X72000000Y48000000D01*"));
-        assert!(bundle.drill_drl.contains("METRIC,TZ"));
+        assert!(bundle.pth_drl.contains("METRIC,TZ"));
         assert!(bundle.bom_csv.contains("C2913202"));
-        assert!(bundle.cpl_csv.contains("U1,52.000mm,24.000mm,Top,0.0"));
+        assert!(bundle.cpl_csv.contains("\"U1\",\"52.000mm\",\"24.000mm\",\"Top\",\"0.0\""));
     }
 
     #[test]

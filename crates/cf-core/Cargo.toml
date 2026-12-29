@@ -7,4 +7,10 @@ rust-version.workspace = true
 description = "Rust declarative Circuit IR parser, deterministic DRC/JLCDFM engine, JLCPCB Gerber/Excellon/BOM/CPL/ZIP exporter, and SSRF/path security guards"
 
 [dependencies]
+cf-parts = { path = "../cf-parts" }
+gerber-types = "0.7.0"
 url = "2.5"
+zip = { version = "9.0.3", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+gerber_parser = "0.5.0"

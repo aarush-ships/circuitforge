@@ -5,3 +5,5 @@ apps/desktop/dist
 *.vsix
 *.jks
 *.keystore
+node_modules/
+
