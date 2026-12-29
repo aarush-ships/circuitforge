@@ -1,0 +1,15 @@
+[package]
+name = "cf-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Real BYOK HTTPS AI client for CircuitForge with SSRF pinning, redirect revalidation, and Zeroizing key handling"
+
+[dependencies]
+cf-core = { path = "../cf-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+url = "2.5"
+zeroize = "1.9"

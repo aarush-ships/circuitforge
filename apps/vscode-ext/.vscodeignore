@@ -1,0 +1,11 @@
+*.test.js
+*.vsix
+*.log
+*.map
+.vscode/**
+.vscodeignore
+.gitignore
+node_modules/**
+pl.md
+docs/**
+plans/**

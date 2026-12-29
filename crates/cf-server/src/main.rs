@@ -1,169 +1,247 @@
-//! CircuitForge Loopback Server (Pure Rust stdlib, 127.0.0.1 only, per-session CSRF token).
+//! CircuitForge Loopback Server (127.0.0.1 only, CSPRNG CSRF token, strict Host/Origin/CSP,
+//! bounded worker pool, serde_json parsing, and live BYOK AI via cf-ai).
 
-use cf_api::{json_escape, percent_decode, ApiResponse};
-use std::collections::hash_map::RandomState;
+use cf_api::{percent_decode, ApiResponse};
+use cf_core::security::{constant_time_eq, fingerprint_key, validate_byok_base_url};
+use serde::Deserialize;
 use std::env;
-use std::fs;
-use std::hash::{BuildHasher, Hasher};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::{self, Receiver, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+use zeroize::Zeroizing;
 
-// The UI is compiled into the binary, so `cf-server` works from any directory
-// (including when the VS Code extension launches it).
 const INDEX_HTML: &str = include_str!("../../../packages/ui/index.html");
 const APP_JS: &str = include_str!("../../../packages/ui/app.js");
 const TOKENS_CSS: &str = include_str!("../../../packages/tokens/tokens.css");
 
+const MAX_REQUEST_BYTES: usize = 2_000_000;
+const MAX_HEADER_BYTES: usize = 32_768;
+const SOCKET_TIMEOUT: Duration = Duration::from_secs(5);
+const WORKER_THREADS: usize = 16;
+const QUEUE_CAPACITY: usize = 64;
+
+const CSP_HEADER: &str = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'";
+
+struct SessionAiKey {
+    base_url: String,
+    api_key: Zeroizing<String>,
+    allow_local_ollama: bool,
+    fingerprint: String,
+}
+
 struct AppState {
+    port: u16,
+    expected_host: String,
+    expected_origin: String,
     csrf_token: String,
-    key_fingerprint: Mutex<Option<String>>,
+    ai_session: Mutex<Option<SessionAiKey>>,
 }
 
-fn generate_session_token() -> String {
-    let mut seed = [0u8; 24];
-    if let Ok(mut f) = fs::File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut seed);
-    } else {
-        // No /dev/urandom (Windows): RandomState keys come from the OS CSPRNG
-        // (BCryptGenRandom), so mix several fresh hashers with the clock.
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        for (i, chunk) in seed.chunks_mut(8).enumerate() {
-            let mut h = RandomState::new().build_hasher();
-            h.write_u128(nanos);
-            h.write_usize(i);
-            h.write_u32(std::process::id());
-            let v = h.finish().to_le_bytes();
-            chunk.copy_from_slice(&v[..chunk.len()]);
-        }
-    }
-    let digest = cf_core::security::sha256_bytes(&seed);
-    let mut hex = String::with_capacity(32);
-    for b in &digest[..16] {
-        hex.push_str(&format!("{:02x}", b));
-    }
-    hex
+#[derive(Deserialize)]
+struct CodeRequest {
+    code: String,
 }
 
-/// Extract a JSON string value by key from a flat JSON object body (fail-fast).
-fn extract_json_string(body: &str, key: &str) -> Option<String> {
-    let needle = format!("\"{}\"", key);
-    let idx = body.find(&needle)?;
-    let rest = &body[idx + needle.len()..];
-    let colon = rest.find(':')?;
-    let after_colon = rest[colon + 1..].trim_start();
-    if !after_colon.starts_with('"') {
-        return None;
-    }
-    let mut chars = after_colon[1..].chars();
-    let mut out = String::new();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            if let Some(esc) = chars.next() {
-                match esc {
-                    'n' => out.push('\n'),
-                    'r' => out.push('\r'),
-                    't' => out.push('\t'),
-                    '"' => out.push('"'),
-                    '\\' => out.push('\\'),
-                    other => out.push(other),
-                }
-            }
-        } else if c == '"' {
-            return Some(out);
-        } else {
-            out.push(c);
-        }
-    }
-    None
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VerifyKeyRequest {
+    base_url: String,
+    #[serde(default)]
+    api_key: String,
+    #[serde(default)]
+    allow_local_ollama: bool,
 }
 
-fn extract_json_bool(body: &str, key: &str) -> bool {
-    let needle = format!("\"{}\"", key);
-    if let Some(idx) = body.find(&needle) {
-        let rest = &body[idx + needle.len()..];
-        if let Some(colon) = rest.find(':') {
-            let val = rest[colon + 1..].trim_start();
-            return val.starts_with("true");
-        }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProposeDiffRequest {
+    code: String,
+    prompt: String,
+    #[serde(default)]
+    drc_summary: String,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    base_url: Option<String>,
+    #[serde(default)]
+    allow_local_ollama: Option<bool>,
+}
+
+fn generate_session_token() -> Result<String, getrandom::Error> {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed)?;
+    let mut hex = String::with_capacity(64);
+    for b in seed {
+        hex.push_str(&format!("{b:02x}"));
     }
-    false
+    Ok(hex)
 }
 
 fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
     let header = format!(
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self' vscode-webview: vscode-file:\r\nConnection: close\r\n\r\n",
-        status, content_type, body.len()
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
+        body.len()
     );
-    let _ = stream.write_all(header.as_bytes());
-    let _ = stream.write_all(body);
+    if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(body)) {
+        if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
+            eprintln!("cf-server write error: {e}");
+        }
+    }
 }
 
-/// Method, path, headers and body of a parsed HTTP request.
-type ParsedRequest = (String, String, Vec<(String, String)>, String);
+struct ParsedRequest {
+    method: String,
+    path: String,
+    headers: Vec<(String, String)>,
+    body: String,
+}
 
-fn read_http_request(stream: &mut TcpStream) -> Option<ParsedRequest> {
+fn parse_strict_content_length(headers_raw: &str) -> Result<usize, (u16, &'static str)> {
+    let mut found: Option<usize> = None;
+    for line in headers_raw.lines().skip(1) {
+        let Some((k, v)) = line.split_once(':') else {
+            return Err((400, "Malformed header line"));
+        };
+        let key = k.trim();
+        let val = v.trim();
+        if key.eq_ignore_ascii_case("transfer-encoding") {
+            return Err((400, "Transfer-Encoding is not supported"));
+        }
+        if key.eq_ignore_ascii_case("content-length") {
+            if found.is_some() {
+                return Err((400, "Duplicate Content-Length header"));
+            }
+            if val.is_empty() || !val.bytes().all(|b| b.is_ascii_digit()) {
+                return Err((400, "Invalid Content-Length header"));
+            }
+            let parsed = val
+                .parse::<usize>()
+                .map_err(|_| (413, "Content-Length overflows limit"))?;
+            if parsed > MAX_REQUEST_BYTES {
+                return Err((413, "Request payload exceeds 2 MB limit"));
+            }
+            found = Some(parsed);
+        }
+    }
+    Ok(found.unwrap_or(0))
+}
+
+fn read_http_request(stream: &mut TcpStream) -> Result<ParsedRequest, (u16, &'static str)> {
     let mut buf = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
-    let mut header_end = None;
-    let mut content_len = 0usize;
+    let mut header_end: Option<usize> = None;
+    let mut content_len: usize = 0;
+    let mut total_expected: usize = 0;
 
     loop {
-        let n = stream.read(&mut chunk).ok()?;
+        let n = stream
+            .read(&mut chunk)
+            .map_err(|_| (400, "Failed to read request"))?;
         if n == 0 {
             break;
         }
-        buf.extend_from_slice(&chunk[..n]);
-        if buf.len() > 2_000_000 {
-            return None; // Hard 2 MB request limit against memory exhaustion
+        if buf.len().checked_add(n).is_none_or(|len| len > MAX_REQUEST_BYTES) {
+            return Err((413, "Request exceeds 2 MB limit"));
         }
+        buf.extend_from_slice(&chunk[..n]);
+
         if header_end.is_none() {
             if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                header_end = Some(pos + 4);
-                let head_str = String::from_utf8_lossy(&buf[..pos]);
-                for line in head_str.lines().skip(1) {
-                    if let Some((k, v)) = line.split_once(':') {
-                        if k.trim().eq_ignore_ascii_case("content-length") {
-                            content_len = v.trim().parse::<usize>().unwrap_or(0);
-                        }
-                    }
+                if pos > MAX_HEADER_BYTES {
+                    return Err((431, "Header section too large"));
                 }
+                let head_str = std::str::from_utf8(&buf[..pos])
+                    .map_err(|_| (400, "Headers must be valid UTF-8"))?;
+                let end = pos
+                    .checked_add(4)
+                    .ok_or((400, "Header offset overflow"))?;
+                content_len = parse_strict_content_length(head_str)?;
+                total_expected = end
+                    .checked_add(content_len)
+                    .ok_or((413, "Request length overflow"))?;
+                if total_expected > MAX_REQUEST_BYTES {
+                    return Err((413, "Request payload exceeds 2 MB limit"));
+                }
+                header_end = Some(end);
+            } else if buf.len() > MAX_HEADER_BYTES {
+                return Err((431, "Header section too large"));
             }
         }
-        if let Some(end) = header_end {
-            if buf.len() >= end + content_len {
-                break;
-            }
+
+        if header_end.is_some() && buf.len() >= total_expected {
+            break;
         }
     }
 
-    let end = header_end?;
-    let head_str = String::from_utf8_lossy(&buf[..end - 4]);
+    let end = header_end.ok_or((400, "Incomplete HTTP headers"))?;
+    if buf.len() < total_expected {
+        return Err((400, "Incomplete HTTP request body"));
+    }
+
+    let head_str = std::str::from_utf8(&buf[..end - 4])
+        .map_err(|_| (400, "Headers must be valid UTF-8"))?;
     let mut lines = head_str.lines();
-    let req_line = lines.next()?;
+    let req_line = lines.next().ok_or((400, "Missing request line"))?;
     let mut parts = req_line.split_whitespace();
-    let method = parts.next()?.to_string();
-    let path = parts.next()?.to_string();
+    let method = parts.next().ok_or((400, "Missing method"))?.to_string();
+    let path = parts.next().ok_or((400, "Missing path"))?.to_string();
+    let version = parts.next().ok_or((400, "Missing HTTP version"))?;
+    if version != "HTTP/1.1" && version != "HTTP/1.0" {
+        return Err((400, "Unsupported HTTP version"));
+    }
+
     let mut headers = Vec::new();
     for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+        let (k, v) = line.split_once(':').ok_or((400, "Malformed header"))?;
+        headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+    }
+
+    let body = String::from_utf8(buf[end..end + content_len].to_vec())
+        .map_err(|_| (400, "Request body must be valid UTF-8"))?;
+    Ok(ParsedRequest {
+        method,
+        path,
+        headers,
+        body,
+    })
+}
+
+fn check_host_header(headers: &[(String, String)], expected_host: &str) -> bool {
+    let mut seen: Option<&str> = None;
+    for (k, v) in headers {
+        if k == "host" {
+            if seen.is_some() {
+                return false;
+            }
+            seen = Some(v.as_str());
         }
     }
-    let body_bytes = &buf[end..buf.len().min(end + content_len)];
-    let body = String::from_utf8_lossy(body_bytes).to_string();
-    Some((method, path, headers, body))
+    matches!(seen, Some(h) if h == expected_host)
+}
+
+fn check_origin_header(headers: &[(String, String)], expected_origin: &str) -> bool {
+    for (k, v) in headers {
+        if k == "sec-fetch-site" && v.eq_ignore_ascii_case("cross-site") {
+            return false;
+        }
+        if k == "origin" && v != expected_origin {
+            return false;
+        }
+    }
+    true
 }
 
 fn check_csrf(headers: &[(String, String)], expected: &str) -> bool {
-    headers
-        .iter()
-        .any(|(k, v)| k == "x-cf-token" && v == expected)
+    let mut matched = false;
+    for (k, v) in headers {
+        if k == "x-cf-token" && constant_time_eq(v.as_bytes(), expected.as_bytes()) {
+            matched = true;
+        }
+    }
+    matched
 }
 
 fn status_line(code: u16) -> &'static str {
@@ -172,9 +250,17 @@ fn status_line(code: u16) -> &'static str {
         400 => "400 Bad Request",
         403 => "403 Forbidden",
         404 => "404 Not Found",
+        413 => "413 Payload Too Large",
         422 => "422 Unprocessable Entity",
+        431 => "431 Request Header Fields Too Large",
+        503 => "503 Service Unavailable",
         _ => "500 Internal Server Error",
     }
+}
+
+fn send_json_error(stream: &mut TcpStream, code: u16, msg: &str) {
+    let body = serde_json::json!({ "ok": false, "error": msg }).to_string();
+    write_response(stream, status_line(code), "application/json", body.as_bytes());
 }
 
 fn send_api(stream: &mut TcpStream, resp: &ApiResponse) {
@@ -186,41 +272,48 @@ fn send_api(stream: &mut TcpStream, resp: &ApiResponse) {
     );
 }
 
-fn reject_csrf(stream: &mut TcpStream) {
-    write_response(
-        stream,
-        "403 Forbidden",
-        "application/json",
-        b"{\"error\":\"Invalid CSRF token\"}",
-    );
-}
-
-fn missing_code(stream: &mut TcpStream) {
-    write_response(
-        stream,
-        "400 Bad Request",
-        "application/json",
-        b"{\"error\":\"Missing `code` field\"}",
-    );
+fn require_mutating_guards(
+    stream: &mut TcpStream,
+    headers: &[(String, String)],
+    state: &AppState,
+) -> bool {
+    if !check_origin_header(headers, &state.expected_origin) {
+        send_json_error(stream, 403, "Forbidden cross-origin request");
+        return false;
+    }
+    if !check_csrf(headers, &state.csrf_token) {
+        send_json_error(stream, 403, "Invalid CSRF token");
+        return false;
+    }
+    true
 }
 
 fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
-    let (method, path, headers, body) = match read_http_request(&mut stream) {
-        Some(req) => req,
-        None => {
-            write_response(
-                &mut stream,
-                "400 Bad Request",
-                "application/json",
-                b"{\"error\":\"Malformed request\"}",
-            );
+    if let Err(e) = stream.set_read_timeout(Some(SOCKET_TIMEOUT)) {
+        eprintln!("cf-server set_read_timeout failed: {e}");
+        return;
+    }
+    if let Err(e) = stream.set_write_timeout(Some(SOCKET_TIMEOUT)) {
+        eprintln!("cf-server set_write_timeout failed: {e}");
+        return;
+    }
+
+    let req = match read_http_request(&mut stream) {
+        Ok(r) => r,
+        Err((code, msg)) => {
+            send_json_error(&mut stream, code, msg);
             return;
         }
     };
 
-    let (route, query) = path.split_once('?').unwrap_or((&path, ""));
+    if !check_host_header(&req.headers, &state.expected_host) {
+        send_json_error(&mut stream, 403, "Invalid Host header");
+        return;
+    }
 
-    match (method.as_str(), route) {
+    let (route, query) = req.path.split_once('?').unwrap_or((&req.path, ""));
+
+    match (req.method.as_str(), route) {
         ("GET", "/") | ("GET", "/index.html") => {
             let injected = INDEX_HTML.replace("__CF_CSRF_TOKEN__", &state.csrf_token);
             write_response(
@@ -243,12 +336,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             APP_JS.as_bytes(),
         ),
         ("GET", "/api/health") => {
-            let fp = state.key_fingerprint.lock().ok().and_then(|g| g.clone());
-            let body = format!(
-                "{{\"status\":\"ok\",\"bind\":\"127.0.0.1\",\"keyFingerprint\":{}}}",
-                fp.map(|s| format!("\"{}\"", json_escape(&s)))
-                    .unwrap_or_else(|| "null".to_string())
-            );
+            let body = serde_json::json!({
+                "status": "ok",
+                "bind": "127.0.0.1",
+                "port": state.port
+            })
+            .to_string();
             write_response(&mut stream, "200 OK", "application/json", body.as_bytes());
         }
         ("GET", "/api/parts") => {
@@ -266,74 +359,242 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             send_api(&mut stream, &cf_api::parts(&q, basic_only));
         }
         ("POST", "/api/compile") => {
-            if !check_csrf(&headers, &state.csrf_token) {
-                return reject_csrf(&mut stream);
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
             }
-            match extract_json_string(&body, "code") {
-                Some(code) => send_api(&mut stream, &cf_api::compile(&code)),
-                None => missing_code(&mut stream),
+            match serde_json::from_str::<CodeRequest>(&req.body) {
+                Ok(payload) => send_api(&mut stream, &cf_api::compile(&payload.code)),
+                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
             }
         }
         ("POST", "/api/export-jlc") => {
-            if !check_csrf(&headers, &state.csrf_token) {
-                return reject_csrf(&mut stream);
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
             }
-            match extract_json_string(&body, "code") {
-                Some(code) => send_api(&mut stream, &cf_api::export_jlc(&code)),
-                None => missing_code(&mut stream),
+            match serde_json::from_str::<CodeRequest>(&req.body) {
+                Ok(payload) => send_api(&mut stream, &cf_api::export_jlc(&payload.code)),
+                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
             }
         }
-        ("POST", "/api/ai/validate-key") => {
-            if !check_csrf(&headers, &state.csrf_token) {
-                return reject_csrf(&mut stream);
+        ("POST", "/api/ai/verify-key") => {
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
             }
-            let base_url = extract_json_string(&body, "baseUrl").unwrap_or_default();
-            let raw_key = extract_json_string(&body, "apiKey").unwrap_or_default();
-            let allow_ollama = extract_json_bool(&body, "allowLocalOllama");
-            match cf_api::validate_key(&base_url, &raw_key, allow_ollama) {
-                Ok(fp) => {
-                    if let Ok(mut guard) = state.key_fingerprint.lock() {
-                        *guard = Some(fp.clone());
+            let payload = match serde_json::from_str::<VerifyKeyRequest>(&req.body) {
+                Ok(p) => p,
+                Err(_) => {
+                    return send_json_error(&mut stream, 400, "Invalid JSON payload for verify-key");
+                }
+            };
+            let key = Zeroizing::new(payload.api_key);
+            let normalized_url = match validate_byok_base_url(&payload.base_url, payload.allow_local_ollama) {
+                Ok(u) => u,
+                Err(e) => return send_json_error(&mut stream, 400, &e.0),
+            };
+            match cf_ai::verify_provider_key(&normalized_url, &key, payload.allow_local_ollama) {
+                Ok(provider) => {
+                    let fp = if key.trim().is_empty() {
+                        "local-ollama".to_string()
+                    } else {
+                        fingerprint_key(key.as_str())
+                    };
+                    match state.ai_session.lock() {
+                        Ok(mut guard) => {
+                            *guard = Some(SessionAiKey {
+                                base_url: normalized_url,
+                                api_key: key,
+                                allow_local_ollama: payload.allow_local_ollama,
+                                fingerprint: fp.clone(),
+                            });
+                            let body = serde_json::json!({
+                                "ok": true,
+                                "verified": true,
+                                "provider": provider.as_str(),
+                                "fingerprint": fp,
+                                "storage": "session-memory-only"
+                            })
+                            .to_string();
+                            write_response(&mut stream, "200 OK", "application/json", body.as_bytes());
+                        }
+                        Err(_) => send_json_error(&mut stream, 500, "Session lock poisoned"),
                     }
+                }
+                Err(err) => {
+                    let body = serde_json::json!({
+                        "ok": false,
+                        "verified": false,
+                        "error": err.to_string()
+                    })
+                    .to_string();
+                    write_response(&mut stream, "400 Bad Request", "application/json", body.as_bytes());
+                }
+            }
+        }
+        ("POST", "/api/ai/clear-key") => {
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
+            }
+            match state.ai_session.lock() {
+                Ok(mut guard) => {
+                    *guard = None;
                     write_response(
                         &mut stream,
                         "200 OK",
                         "application/json",
-                        cf_api::key_ok_json(&fp).as_bytes(),
+                        b"{\"ok\":true,\"cleared\":true}",
                     );
                 }
-                Err(resp) => send_api(&mut stream, &resp),
+                Err(_) => send_json_error(&mut stream, 500, "Session lock poisoned"),
             }
         }
-        _ => write_response(
-            &mut stream,
-            "404 Not Found",
-            "application/json",
-            b"{\"error\":\"Not found\"}",
-        ),
+        ("POST", "/api/ai/propose-diff") => {
+            if !require_mutating_guards(&mut stream, &req.headers, &state) {
+                return;
+            }
+            let payload = match serde_json::from_str::<ProposeDiffRequest>(&req.body) {
+                Ok(p) => p,
+                Err(_) => {
+                    return send_json_error(&mut stream, 400, "Invalid JSON payload for propose-diff");
+                }
+            };
+            let (base_url, api_key, allow_local_ollama, fp) = {
+                let guard = match state.ai_session.lock() {
+                    Ok(g) => g,
+                    Err(_) => return send_json_error(&mut stream, 500, "Session lock poisoned"),
+                };
+                if let Some(sess) = guard.as_ref() {
+                    (
+                        sess.base_url.clone(),
+                        Zeroizing::new(sess.api_key.as_str().to_string()),
+                        sess.allow_local_ollama,
+                        sess.fingerprint.clone(),
+                    )
+                } else if payload.allow_local_ollama.unwrap_or(false) {
+                    let Some(u) = payload.base_url.clone() else {
+                        return send_json_error(&mut stream, 400, "No AI key configured in this session");
+                    };
+                    (u, Zeroizing::new(String::new()), true, "local-ollama".to_string())
+                } else {
+                    return send_json_error(
+                        &mut stream,
+                        400,
+                        "No AI key configured. Set a BYOK key or configure local Ollama (no mock fallback diffs).",
+                    );
+                }
+            };
+
+            match cf_ai::propose_circuit_diff(
+                &base_url,
+                &api_key,
+                payload.model.as_deref(),
+                &payload.code,
+                &payload.prompt,
+                &payload.drc_summary,
+                allow_local_ollama,
+            ) {
+                Ok(prop) => {
+                    let body = serde_json::json!({
+                        "ok": true,
+                        "provider": prop.provider,
+                        "model": prop.model,
+                        "summary": prop.summary,
+                        "code": prop.proposed_code,
+                        "fingerprint": fp
+                    })
+                    .to_string();
+                    write_response(&mut stream, "200 OK", "application/json", body.as_bytes());
+                }
+                Err(err) => send_json_error(&mut stream, 502, &err.to_string()),
+            }
+        }
+        _ => send_json_error(&mut stream, 404, "Not found"),
     }
 }
 
+fn parse_port_env() -> Result<u16, String> {
+    match env::var("CF_PORT") {
+        Err(env::VarError::NotPresent) => Ok(47821),
+        Err(e) => Err(format!("Invalid CF_PORT environment variable: {e}")),
+        Ok(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(format!("Invalid CF_PORT `{trimmed}` (must be integer 1..=65535)"));
+            }
+            let port = trimmed
+                .parse::<u16>()
+                .map_err(|_| format!("CF_PORT `{trimmed}` out of range 1..=65535"))?;
+            if port == 0 {
+                return Err("CF_PORT cannot be 0".to_string());
+            }
+            Ok(port)
+        }
+    }
+}
+
+fn start_worker_pool(state: Arc<AppState>) -> mpsc::SyncSender<TcpStream> {
+    let (tx, rx): (mpsc::SyncSender<TcpStream>, Receiver<TcpStream>) =
+        mpsc::sync_channel(QUEUE_CAPACITY);
+    let shared_rx = Arc::new(Mutex::new(rx));
+    for idx in 0..WORKER_THREADS {
+        let rx_clone = Arc::clone(&shared_rx);
+        let st = Arc::clone(&state);
+        if let Err(e) = thread::Builder::new()
+            .name(format!("cf-worker-{idx}"))
+            .spawn(move || loop {
+                let conn = match rx_clone.lock() {
+                    Ok(guard) => match guard.recv() {
+                        Ok(s) => s,
+                        Err(_) => break,
+                    },
+                    Err(_) => break,
+                };
+                handle_client(conn, Arc::clone(&st));
+            })
+        {
+            eprintln!("Failed to spawn worker thread {idx}: {e}");
+            std::process::exit(3);
+        }
+    }
+    tx
+}
+
 fn main() {
-    let port: u16 = env::var("CF_PORT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(47821);
-    let addr = format!("127.0.0.1:{}", port);
+    let port = parse_port_env().unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(2);
+    });
+    let csrf_token = generate_session_token().unwrap_or_else(|e| {
+        eprintln!("Fatal: OS CSPRNG failed during startup: {e}");
+        std::process::exit(4);
+    });
+
+    let addr = format!("127.0.0.1:{port}");
     let listener = TcpListener::bind(&addr).unwrap_or_else(|e| {
-        eprintln!("Failed to bind {}: {}", addr, e);
+        eprintln!("Failed to bind {addr}: {e}");
         std::process::exit(2);
     });
 
     let state = Arc::new(AppState {
-        csrf_token: generate_session_token(),
-        key_fingerprint: Mutex::new(None),
+        port,
+        expected_host: addr.clone(),
+        expected_origin: format!("http://{addr}"),
+        csrf_token,
+        ai_session: Mutex::new(None),
     });
 
-    println!("CircuitForge listening strictly on http://{}", addr);
+    let tx = start_worker_pool(Arc::clone(&state));
+    println!("CircuitForge listening strictly on http://{addr}");
 
-    for stream in listener.incoming().flatten() {
-        let st = Arc::clone(&state);
-        thread::spawn(move || handle_client(stream, st));
+    for incoming in listener.incoming() {
+        match incoming {
+            Ok(stream) => {
+                if let Err(TrySendError::Full(mut rejected)) = tx.try_send(stream) {
+                    send_json_error(&mut rejected, 503, "Server busy");
+                }
+            }
+            Err(e) => {
+                eprintln!("Accept error: {e}");
+            }
+        }
     }
 }

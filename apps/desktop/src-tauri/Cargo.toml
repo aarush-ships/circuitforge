@@ -1,8 +1,9 @@
 [package]
 name = "circuitforge-desktop"
-version = "1.0.1"
+version = "2.0.0"
 edition = "2021"
 license = "MIT"
+rust-version = "1.88"
 description = "Tauri v2 desktop (EXE/DMG) and mobile (APK) wrapper for CircuitForge"
 
 [lib]
@@ -14,9 +15,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-store = "2"
 tauri-plugin-keyring-store = { version = "0.3.2", default-features = false }
 cf-api = { path = "../../../crates/cf-api" }
+cf-core = { path = "../../../crates/cf-core" }
+cf-ai = { path = "../../../crates/cf-ai" }
+zeroize = "1.9"
 
 [profile.release]
 opt-level = "z"

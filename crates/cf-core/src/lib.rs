@@ -6,7 +6,6 @@ pub mod security;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     const SAMPLE_TSX: &str = r#"
 import { Board, IC, Connector, Resistor, Capacitor, LED, Trace, Via, Enclosure } from '@circuit/core';
@@ -94,10 +93,12 @@ export default function PowerSupply() {
 
     #[test]
     fn blocks_path_traversal_and_never_echoes_raw_key() {
-        let root = Path::new("/tmp/project");
-        assert!(security::sanitize_project_path(root, "boards/main.tsx").is_ok());
-        assert!(security::sanitize_project_path(root, "../secrets.txt").is_err());
-        assert!(security::sanitize_project_path(root, "/etc/passwd").is_err());
+        let root = std::env::temp_dir().join(format!("cf_core_proj_{}", std::process::id()));
+        std::fs::create_dir_all(root.join("boards")).expect("create temp project root");
+        assert!(security::sanitize_project_path(&root, "boards/main.tsx").is_ok());
+        assert!(security::sanitize_project_path(&root, "../secrets.txt").is_err());
+        assert!(security::sanitize_project_path(&root, "/etc/passwd").is_err());
+        std::fs::remove_dir_all(&root).expect("cleanup temp project root");
 
         let secret = "sk-or-v1-CANARY9876543210";
         let fp = security::fingerprint_key(secret);

@@ -1,8 +1,9 @@
 [package]
 name = "cf-parts"
-version = "1.0.1"
-edition = "2021"
-license = "MIT"
-description = "Offline-first JLCPCB/LCSC parts catalog with separated JLCPCB SMT assembly stock vs LCSC retail stock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Offline-first JLCPCB/LCSC parts catalog with separated JLCPCB SMT stock vs LCSC retail stock and jlc-lint rules"
 
 [dependencies]

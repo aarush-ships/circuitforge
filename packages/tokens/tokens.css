@@ -595,3 +595,51 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     display: none;
   }
 }
+
+/* CSP-safe utility classes (zero inline style attributes) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.cf-row-gap {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cf-check-label {
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cf-field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.cf-export-pre {
+  background: var(--cf-bg-code);
+  padding: 10px;
+  border-radius: 4px;
+  overflow: auto;
+  max-height: 240px;
+  font-family: var(--cf-font-mono);
+  font-size: 11.5px;
+}
+.cf-text-error {
+  color: var(--cf-alert-red);
+}
+.cf-text-warn {
+  color: var(--cf-status-warn);
+}
+.cf-text-ok {
+  color: var(--cf-status-ok);
+}
+

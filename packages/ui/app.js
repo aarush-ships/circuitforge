@@ -54,7 +54,13 @@ export default function PowerSupply() {
   // Both return the same JSON shape (see crates/cf-api).
   const TAURI = window.__TAURI__ && window.__TAURI__.core ? window.__TAURI__.core : null;
 
+  const VSCODE_FETCH = typeof window.__CF_VSCODE_FETCH__ === "function" ? window.__CF_VSCODE_FETCH__ : null;
+
   async function httpJson(url, options) {
+    if (VSCODE_FETCH) {
+      const r = await VSCODE_FETCH(url, options && options.method, options && options.body);
+      return JSON.parse(r.body);
+    }
     const res = await fetch(url, options);
     return res.json();
   }
@@ -74,16 +80,38 @@ export default function PowerSupply() {
     },
     saveKey: async function (baseUrl, apiKey, allowLocalOllama) {
       if (TAURI) {
-        let provider = "custom";
-        try { provider = new URL(baseUrl).hostname; } catch (e) { /* keep "custom" */ }
         return JSON.parse(await TAURI.invoke("save_byok_key", {
-          provider: provider, baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama,
+          baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama,
         }));
       }
-      return httpJson("/api/ai/validate-key", {
+      return httpJson("/api/ai/verify-key", {
         method: "POST",
         headers: apiHeaders(),
         body: JSON.stringify({ baseUrl: baseUrl, apiKey: apiKey, allowLocalOllama: allowLocalOllama }),
+      });
+    },
+    clearKey: async function (baseUrl, allowLocalOllama) {
+      if (TAURI) {
+        return JSON.parse(await TAURI.invoke("delete_byok_key", {
+          baseUrl: baseUrl, allowLocalOllama: allowLocalOllama,
+        }));
+      }
+      return httpJson("/api/ai/clear-key", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify({}),
+      });
+    },
+    proposeDiff: async function (baseUrl, code, prompt, drcSummary, allowLocalOllama) {
+      if (TAURI) {
+        return JSON.parse(await TAURI.invoke("ai_propose_diff", {
+          baseUrl: baseUrl, model: null, code: code, prompt: prompt, drcSummary: drcSummary, allowLocalOllama: allowLocalOllama,
+        }));
+      }
+      return httpJson("/api/ai/propose-diff", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify({ baseUrl: baseUrl, code: code, prompt: prompt, drcSummary: drcSummary, allowLocalOllama: allowLocalOllama }),
       });
     },
   };
@@ -137,7 +165,8 @@ export default function PowerSupply() {
       row.className = "cf-part-row";
       const left = document.createElement("div");
       left.textContent = "[" + iss.code + "] " + iss.message;
-      if (iss.severity === "error") left.style.color = "var(--cf-alert-red)";
+      if (iss.severity === "error") left.className = "cf-text-error";
+      else if (iss.severity === "warning") left.className = "cf-text-warn";
       row.appendChild(left);
       list.appendChild(row);
     });
@@ -539,31 +568,36 @@ export default function PowerSupply() {
     compileCode();
   });
 
-  // AI Prompt Handler (produces reviewable green/red diff before mutating board)
-  document.getElementById("prompt-form").addEventListener("submit", function (e) {
+  // Real BYOK AI Prompt Handler (zero hardcoded fallback diffs)
+  document.getElementById("prompt-form").addEventListener("submit", async function (e) {
     e.preventDefault();
     const input = document.getElementById("prompt-input");
     const prompt = input.value.trim();
     if (!prompt) return;
-    input.value = "";
 
-    const lower = prompt.toLowerCase();
-    if (lower.indexOf("led") !== -1) {
-      const next = editor.value.replace(
-        "    </Board>",
-        '      <LED id="D2" value="Status" lcsc="C2297" package="0805" x={38} y={14} rot={0} cplVerified="true" />\n    </Board>'
-      );
-      proposeDiff("Proposed adding 0805 status LED D2 (C2297) at (38, 14) mm.", next);
-    } else if (lower.indexOf("80") !== -1 || lower.indexOf("enlarge") !== -1) {
-      const next = editor.value.replace("size={[72, 48]}", "size={[80, 54]}");
-      proposeDiff("Proposed resizing board from 72x48 mm to 80x54 mm.", next);
-    } else {
-      const next = editor.value.replace(
-        "    </Board>",
-        '      <Capacitor id="C2" value="100nF" lcsc="C49678" package="0805" x={26} y={18} rot={0} />\n    </Board>'
-      );
-      proposeDiff("Proposed adding 100nF decoupling capacitor C2 (C49678) near U2.", next);
+    const baseUrl = document.getElementById("provider-select").value;
+    const allowLocalOllama = baseUrl.indexOf("127.0.0.1") !== -1;
+    const drcIssues = state.scene && state.scene.drc ? state.scene.drc.issues : [];
+    const drcSummary = drcIssues.map(function (i) { return "[" + i.code + "] " + i.message; }).join("\n") || "0 errors";
+    const statusEl = document.getElementById("key-status");
+    statusEl.textContent = "Calling live provider...";
+    statusEl.className = "cf-key-meta";
+
+    let data;
+    try {
+      data = await api.proposeDiff(baseUrl, editor.value, prompt, drcSummary, allowLocalOllama);
+    } catch (err) {
+      data = { ok: false, error: String(err) };
     }
+    if (!data.ok) {
+      statusEl.textContent = "AI error: " + (data.detail || data.error || "request failed");
+      statusEl.className = "cf-key-meta cf-text-error";
+      return;
+    }
+    input.value = "";
+    statusEl.textContent = "Proposal received from " + data.provider + " (" + data.model + ")";
+    statusEl.className = "cf-key-meta cf-text-ok";
+    proposeDiff(data.summary, data.code);
   });
 
   document.getElementById("btn-apply-diff").addEventListener("click", applyPendingDiff);
@@ -587,11 +621,34 @@ export default function PowerSupply() {
   document.getElementById("btn-close-vault").addEventListener("click", function () {
     document.getElementById("modal-vault").hidden = true;
   });
+  document.getElementById("btn-clear-vault").addEventListener("click", async function () {
+    const baseUrl = document.getElementById("provider-select").value;
+    const allowLocalOllama = baseUrl.indexOf("127.0.0.1") !== -1;
+    const msg = document.getElementById("vault-msg");
+    let data;
+    try {
+      data = await api.clearKey(baseUrl, allowLocalOllama);
+    } catch (err) {
+      data = { ok: false, error: String(err) };
+    }
+    if (!data.ok) {
+      msg.textContent = "Clear failed: " + (data.error || "unknown");
+      msg.className = "cf-key-meta cf-text-error";
+      return;
+    }
+    document.getElementById("vault-key-input").value = "";
+    document.getElementById("key-status").textContent = "No AI key set (no LLM calls made)";
+    document.getElementById("key-status").className = "cf-key-meta";
+    msg.textContent = "Cleared stored key.";
+    msg.className = "cf-key-meta cf-text-ok";
+  });
   document.getElementById("btn-save-vault").addEventListener("click", async function () {
     const baseUrl = document.getElementById("provider-select").value;
     const apiKey = document.getElementById("vault-key-input").value;
     const allowLocalOllama = baseUrl.indexOf("127.0.0.1") !== -1;
     const msg = document.getElementById("vault-msg");
+    msg.textContent = "Verifying against provider...";
+    msg.className = "cf-key-meta";
     let data;
     try {
       data = await api.saveKey(baseUrl, apiKey, allowLocalOllama);
@@ -599,12 +656,14 @@ export default function PowerSupply() {
       data = { ok: false, error: String(err) };
     }
     if (!data.ok) {
-      msg.textContent = "Blocked: " + data.error;
-      msg.style.color = "var(--cf-alert-red)";
+      msg.textContent = "Verification failed: " + (data.detail || data.error || "unknown");
+      msg.className = "cf-key-meta cf-text-error";
       return;
     }
     document.getElementById("vault-key-input").value = "";
-    document.getElementById("key-status").textContent = "Key locked: " + data.fingerprint;
+    const storageNote = TAURI ? "OS keyring" : "session memory";
+    document.getElementById("key-status").textContent = "Verified (" + storageNote + "): " + data.fingerprint;
+    document.getElementById("key-status").className = "cf-key-meta cf-text-ok";
     msg.textContent = "";
     document.getElementById("modal-vault").hidden = true;
   });

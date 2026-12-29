@@ -16,8 +16,15 @@
     "Visualization",
     "Other"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "CircuitForge starts or connects to a local cf-server binary and requires a trusted workspace."
+    }
+  },
   "activationEvents": [
-    "onCommand:circuitforge.openPreview"
+    "onCommand:circuitforge.openPreview",
+    "onLanguage:typescriptreact"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -31,17 +38,21 @@
       "title": "CircuitForge",
       "properties": {
         "circuitforge.port": {
-          "type": "number",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
           "default": 47821,
-          "description": "Port cf-server listens on (127.0.0.1 only)."
+          "description": "Port cf-server listens on (127.0.0.1 only, integer 1..=65535)."
         },
         "circuitforge.serverPath": {
           "type": "string",
+          "scope": "machine",
           "default": "cf-server",
           "description": "Path to the cf-server binary, used when the server isn't already running."
         },
         "circuitforge.autoStartServer": {
           "type": "boolean",
+          "scope": "machine",
           "default": true,
           "description": "Start cf-server automatically when opening the preview."
         }
