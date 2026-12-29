@@ -16,6 +16,9 @@ use zeroize::Zeroizing;
 const INDEX_HTML: &str = include_str!("../../../packages/ui/index.html");
 const APP_JS: &str = include_str!("../../../packages/ui/app.js");
 const TOKENS_CSS: &str = include_str!("../../../packages/tokens/tokens.css");
+const FONT_PLEX_SANS_400: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-sans-400.woff2");
+const FONT_PLEX_SANS_500: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-sans-500.woff2");
+const FONT_PLEX_MONO_400: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-mono-400.woff2");
 
 const MAX_REQUEST_BYTES: usize = 2_000_000;
 const MAX_HEADER_BYTES: usize = 32_768;
@@ -23,7 +26,7 @@ const SOCKET_TIMEOUT: Duration = Duration::from_secs(5);
 const WORKER_THREADS: usize = 16;
 const QUEUE_CAPACITY: usize = 64;
 
-const CSP_HEADER: &str = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'";
+const CSP_HEADER: &str = "default-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'";
 
 struct SessionAiKey {
     base_url: String,
@@ -335,6 +338,15 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             "application/javascript; charset=utf-8",
             APP_JS.as_bytes(),
         ),
+        ("GET", "/fonts/plex-sans-400.woff2") => {
+            write_response(&mut stream, "200 OK", "font/woff2", FONT_PLEX_SANS_400)
+        }
+        ("GET", "/fonts/plex-sans-500.woff2") => {
+            write_response(&mut stream, "200 OK", "font/woff2", FONT_PLEX_SANS_500)
+        }
+        ("GET", "/fonts/plex-mono-400.woff2") => {
+            write_response(&mut stream, "200 OK", "font/woff2", FONT_PLEX_MONO_400)
+        }
         ("GET", "/api/health") => {
             let body = serde_json::json!({
                 "status": "ok",

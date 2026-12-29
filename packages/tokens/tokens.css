@@ -1,11 +1,29 @@
 /*
 MODE:      OPERATE
-PALETTE:   Obsidian Carbon + Archive Moss + Raw Umber/Copper (#111214 / #17191c / #ecebe6 / #5c7c5c / #8c6d4e / #c93b2b <= 2%) + Archival Cream light twin (#f5f3ee / #ece9e1 / #1a1b19 / #3f5e40)
-TYPE:      Instrument Sans / JetBrains Mono + system fallbacks (1.15 ratio, tabular-nums)
-HIERARCHY: Center 3D PCB & Enclosure Viewport as focal hero; Export JLC as sole primary filled CTA
-DIALS:     ENERGY=1 | RHYTHM=1 | MOTION=1
-WAIVERS:   None
+PALETTE:   Obsidian Carbon + Archive Moss + Raw Umber/Copper + Archival Cream light twin
+CONTRAST:  WCAG AA >= 4.5:1 verified automatically by packages/ui/src/core.test.mjs
+TYPE:      Bundled local IBM Plex Sans / IBM Plex Mono (SIL OFL 1.1) + system fallbacks
+HIERARCHY: Center 3D WebGL2 PCB & Enclosure Viewport as focal hero; Export JLC as sole primary CTA
 */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/plex-sans-500.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/plex-mono-400.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 
 :root {
   --cf-bg-canvas: #111214;
@@ -15,29 +33,31 @@ WAIVERS:   None
   --cf-bg-code: #141618;
 
   --cf-border-subtle: #24282e;
-  --cf-border-strong: #323740;
+  --cf-border-strong: #3a404a;
 
   --cf-ink-primary: #ecebe6;
-  --cf-ink-secondary: #a1a39d;
-  --cf-ink-muted: #767973;
+  --cf-ink-secondary: #b4b6b0;
+  --cf-ink-muted: #969992;
 
-  --cf-accent-moss: #5c7c5c;
-  --cf-accent-moss-hover: #6c8f6c;
-  --cf-accent-moss-tint: rgba(92, 124, 92, 0.16);
-  --cf-accent-umber: #8c6d4e;
-  --cf-accent-umber-tint: rgba(140, 109, 78, 0.16);
+  --cf-accent-moss: #6f966e;
+  --cf-accent-moss-hover: #7ea67d;
+  --cf-accent-moss-tint: rgba(111, 150, 110, 0.18);
+  --cf-btn-primary-ink: #111214;
+
+  --cf-accent-umber: #b4916a;
+  --cf-accent-umber-tint: rgba(180, 145, 106, 0.16);
 
   --cf-pcb-mask: #1e2d24;
-  --cf-pcb-pad: #c8a96e;
-  --cf-enclosure-shell: rgba(217, 218, 214, 0.18);
+  --cf-pcb-pad: #d6b66f;
+  --cf-enclosure-shell: rgba(217, 218, 214, 0.22);
 
-  --cf-alert-red: #c93b2b;
-  --cf-alert-red-tint: rgba(201, 59, 43, 0.16);
-  --cf-status-ok: #6f966e;
-  --cf-status-warn: #b58d46;
+  --cf-alert-red: #f06e5e;
+  --cf-alert-red-tint: rgba(240, 110, 94, 0.16);
+  --cf-status-ok: #7ca87b;
+  --cf-status-warn: #d8b263;
 
-  --cf-font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --cf-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+  --cf-font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cf-font-mono: "IBM Plex Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
 
   --cf-text-xs: 12px;
   --cf-text-sm: 13px;
@@ -54,9 +74,9 @@ WAIVERS:   None
   --cf-radius-md: 6px;
   --cf-radius-lg: 8px;
 
-  --cf-topbar-h: 40px;
-  --cf-statusbar-h: 26px;
-  --cf-focus-ring: #8c6d4e;
+  --cf-topbar-h: 44px;
+  --cf-statusbar-h: 28px;
+  --cf-focus-ring: #d6b66f;
 }
 
 [data-theme="light"] {
@@ -66,24 +86,26 @@ WAIVERS:   None
   --cf-bg-hover: #e3dfd6;
   --cf-bg-code: #f0ede6;
 
-  --cf-border-subtle: #d6d2c8;
-  --cf-border-strong: #b8b3a6;
+  --cf-border-subtle: #d0ccc0;
+  --cf-border-strong: #a8a395;
 
   --cf-ink-primary: #1a1b19;
-  --cf-ink-secondary: #4e504a;
-  --cf-ink-muted: #696c65;
+  --cf-ink-secondary: #43453f;
+  --cf-ink-muted: #575a54;
 
-  --cf-accent-moss: #3f5e40;
-  --cf-accent-moss-hover: #324c33;
-  --cf-accent-moss-tint: rgba(63, 94, 64, 0.12);
-  --cf-accent-umber: #755539;
-  --cf-accent-umber-tint: rgba(117, 85, 57, 0.12);
+  --cf-accent-moss: #355436;
+  --cf-accent-moss-hover: #29432a;
+  --cf-accent-moss-tint: rgba(53, 84, 54, 0.14);
+  --cf-btn-primary-ink: #fbfaf7;
 
-  --cf-alert-red: #b52c1e;
-  --cf-alert-red-tint: rgba(181, 44, 30, 0.10);
-  --cf-status-ok: #3f6b41;
-  --cf-status-warn: #8a6522;
-  --cf-focus-ring: #3f5e40;
+  --cf-accent-umber: #6e4f34;
+  --cf-accent-umber-tint: rgba(110, 79, 52, 0.12);
+
+  --cf-alert-red: #a3261a;
+  --cf-alert-red-tint: rgba(163, 38, 26, 0.12);
+  --cf-status-ok: #2f5b31;
+  --cf-status-warn: #765315;
+  --cf-focus-ring: #355436;
 }
 
 *, *::before, *::after {
@@ -127,21 +149,27 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   }
 }
 
-/* App Shell */
+/* App Shell with Android 15 edge-to-edge safe-area insets */
 .cf-shell {
   display: grid;
-  grid-template-rows: var(--cf-topbar-h) minmax(0, 1fr) var(--cf-statusbar-h);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
   width: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
 }
 
 /* Top Bar */
 .cf-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--cf-space-3);
-  padding: 0 var(--cf-space-3);
+  gap: var(--cf-space-2);
+  min-height: var(--cf-topbar-h);
+  padding: var(--cf-space-1) var(--cf-space-3);
   background: var(--cf-bg-panel);
   border-bottom: 1px solid var(--cf-border-subtle);
   min-width: 0;
@@ -166,6 +194,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-size: var(--cf-text-xs);
   color: var(--cf-ink-secondary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
 }
 
 .cf-tabs {
@@ -178,17 +209,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: var(--cf-space-2) var(--cf-space-3);
+  padding: 6px var(--cf-space-3);
   min-height: 32px;
   color: var(--cf-ink-secondary);
   cursor: pointer;
+  white-space: nowrap;
   transition: color 140ms ease-out, border-color 140ms ease-out;
 }
 
-@media (hover: hover) {
-  .cf-tab:hover {
-    color: var(--cf-ink-primary);
-  }
+.cf-tab:hover {
+  color: var(--cf-ink-primary);
 }
 
 .cf-tab[aria-selected="true"] {
@@ -201,6 +231,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   align-items: center;
   gap: var(--cf-space-2);
+  flex-wrap: wrap;
 }
 
 .cf-btn {
@@ -208,8 +239,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 0 var(--cf-space-3);
+  min-height: 30px;
+  padding: 0 var(--cf-space-2);
   border-radius: var(--cf-radius-sm);
   border: 1px solid var(--cf-border-strong);
   background: var(--cf-bg-elevated);
@@ -219,10 +250,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   white-space: nowrap;
 }
 
-@media (hover: hover) {
-  .cf-btn:hover {
-    background: var(--cf-bg-hover);
-  }
+.cf-btn:hover {
+  background: var(--cf-bg-hover);
 }
 
 .cf-btn:active {
@@ -230,33 +259,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .cf-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .cf-btn-primary {
   background: var(--cf-accent-moss);
   border-color: var(--cf-accent-moss);
-  color: var(--cf-ink-primary);
-  font-weight: 500;
+  color: var(--cf-btn-primary-ink);
+  font-weight: 600;
 }
 
-[data-theme="light"] .cf-btn-primary {
-  color: var(--cf-bg-elevated);
-}
-
-@media (hover: hover) {
-  .cf-btn-primary:hover {
-    background: var(--cf-accent-moss-hover);
-  }
+.cf-btn-primary:hover {
+  background: var(--cf-accent-moss-hover);
 }
 
 /* Main 3-Pane Workspace */
 .cf-workspace {
   display: grid;
-  grid-template-columns: minmax(220px, 24%) minmax(0, 1fr) minmax(260px, 26%);
+  grid-template-columns: minmax(240px, 27%) minmax(0, 1fr) minmax(260px, 26%);
   min-height: 0;
   min-width: 0;
+}
+
+.cf-workspace[data-view="code"] {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+}
+
+.cf-workspace[data-view="code"] .cf-pane-viewport {
+  display: none;
 }
 
 .cf-workspace[data-mode="vscode"] {
@@ -265,6 +296,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .cf-workspace[data-mode="vscode"] .cf-pane-code {
   display: none;
+}
+
+.cf-workspace[data-mode="vscode"][data-view="code"] {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+}
+
+.cf-workspace[data-mode="vscode"][data-view="code"] .cf-pane-code {
+  display: flex;
 }
 
 .cf-pane {
@@ -293,15 +332,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--cf-space-2) var(--cf-space-3);
+  gap: var(--cf-space-2);
+  padding: 6px var(--cf-space-3);
   border-bottom: 1px solid var(--cf-border-subtle);
   font-size: var(--cf-text-xs);
   color: var(--cf-ink-secondary);
+  flex-wrap: wrap;
 }
 
 .cf-pane-title {
   font-weight: 600;
   color: var(--cf-ink-primary);
+}
+
+.cf-toolbar-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 .cf-editor {
@@ -323,7 +371,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-top: 1px solid var(--cf-border-subtle);
   background: var(--cf-bg-elevated);
   padding: var(--cf-space-2) var(--cf-space-3);
-  max-height: 180px;
+  max-height: 190px;
   overflow-y: auto;
   font-family: var(--cf-font-mono);
   font-size: 12px;
@@ -331,12 +379,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .cf-diff-line-add {
   background: var(--cf-accent-moss-tint);
-  padding: 2px 6px;
+  padding: 1px 6px;
 }
 
 .cf-diff-line-del {
   background: var(--cf-alert-red-tint);
-  padding: 2px 6px;
+  padding: 1px 6px;
+}
+
+.cf-diff-line-ctx {
+  color: var(--cf-ink-muted);
+  padding: 1px 6px;
 }
 
 /* Viewport & Floating Controls */
@@ -347,15 +400,37 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   overflow: hidden;
 }
 
-#cf-canvas {
+.cf-canvas {
   display: block;
   width: 100%;
   height: 100%;
   cursor: grab;
+  touch-action: none;
 }
 
-#cf-canvas:active {
+.cf-canvas:active {
   cursor: grabbing;
+}
+
+.cf-canvas[hidden] {
+  display: none;
+}
+
+.cf-viewport-msg {
+  position: absolute;
+  inset: 16px auto auto 16px;
+  max-width: 440px;
+  padding: 10px 12px;
+  border-radius: var(--cf-radius-md);
+  background: var(--cf-bg-elevated);
+  border: 1px solid var(--cf-alert-red);
+  color: var(--cf-alert-red);
+  font-size: var(--cf-text-xs);
+  z-index: 10;
+}
+
+.cf-viewport-msg[hidden] {
+  display: none;
 }
 
 .cf-viewport-bar {
@@ -364,14 +439,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   bottom: var(--cf-space-3);
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 16px);
   align-items: center;
-  gap: var(--cf-space-2);
+  gap: 4px;
   padding: var(--cf-space-1) var(--cf-space-2);
   background: var(--cf-bg-elevated);
   border: 1px solid var(--cf-border-strong);
   border-radius: var(--cf-radius-md);
   font-size: var(--cf-text-xs);
-  white-space: nowrap;
+}
+
+.cf-viewport-bar[hidden] {
+  display: none;
 }
 
 .cf-toggle {
@@ -381,6 +462,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   padding: 4px 8px;
   color: var(--cf-ink-secondary);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .cf-toggle[aria-pressed="true"] {
@@ -391,12 +473,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .cf-sliders {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--cf-space-3);
   padding: var(--cf-space-2) var(--cf-space-3);
   border-top: 1px solid var(--cf-border-subtle);
   background: var(--cf-bg-panel);
   font-size: var(--cf-text-xs);
+}
+
+.cf-sliders[hidden] {
+  display: none;
 }
 
 .cf-slider-group {
@@ -429,6 +515,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--cf-space-2);
   margin-bottom: var(--cf-space-2);
   font-size: var(--cf-text-xs);
   font-weight: 600;
@@ -493,6 +580,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-size: 11px;
 }
 
+.cf-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: var(--cf-text-xs);
+  color: var(--cf-ink-muted);
+}
+
 .cf-prompt-bar {
   display: flex;
   gap: var(--cf-space-2);
@@ -504,9 +600,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 /* Status Bar */
 .cf-statusbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--cf-space-3);
+  gap: var(--cf-space-2);
+  min-height: var(--cf-statusbar-h);
+  padding: 4px var(--cf-space-3);
   background: var(--cf-bg-panel);
   border-top: 1px solid var(--cf-border-subtle);
   font-family: var(--cf-font-mono);
@@ -517,8 +616,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .cf-status-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--cf-space-4);
+  gap: var(--cf-space-3);
 }
 
 .cf-dot {
@@ -534,7 +634,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--cf-alert-red);
 }
 
-/* Modal (Guide / Key Vault / Export) */
+/* Modals */
 .cf-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -551,7 +651,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .cf-modal {
-  width: min(560px, 100%);
+  width: min(600px, 100%);
   max-height: 85dvh;
   overflow-y: auto;
   background: var(--cf-bg-elevated);
@@ -573,30 +673,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .cf-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--cf-space-2);
   margin-top: var(--cf-space-4);
 }
 
-/* Mobile / Android APK Responsive Layout */
-@media (max-width: 820px) {
-  .cf-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(280px, 55%) minmax(0, 45%);
-  }
-  .cf-pane-code {
-    display: none;
-  }
-  .cf-pane-right {
-    border-left: 0;
-    border-top: 1px solid var(--cf-border-subtle);
-  }
-  .cf-brand-file {
-    display: none;
-  }
-}
-
-/* CSP-safe utility classes (zero inline style attributes) */
+/* Utility Classes (CSP-safe, zero inline styles) */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -643,3 +726,52 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--cf-status-ok);
 }
 
+/* Mobile / Android Responsive Layout (360-412px safe, >=44px touch targets) */
+@media (max-width: 820px) {
+  .cf-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 52%) minmax(0, 48%);
+  }
+  .cf-workspace .cf-pane-code {
+    display: none;
+  }
+  .cf-workspace[data-view="code"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 56%) minmax(0, 44%);
+  }
+  .cf-workspace[data-view="code"] .cf-pane-code {
+    display: flex;
+    border-right: 0;
+  }
+  .cf-workspace[data-view="code"] .cf-pane-viewport {
+    display: none;
+  }
+  .cf-pane-right {
+    border-left: 0;
+    border-top: 1px solid var(--cf-border-subtle);
+  }
+  .cf-brand-file {
+    display: none;
+  }
+  .cf-sliders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cf-tab, .cf-btn, .cf-toggle {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+  }
+  .cf-topbar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .cf-tabs {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .cf-statusbar {
+    font-size: 11px;
+    gap: 6px;
+  }
+}

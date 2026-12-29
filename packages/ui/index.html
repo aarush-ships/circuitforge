@@ -2,9 +2,9 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="cf-csrf-token" content="__CF_CSRF_TOKEN__">
-  <title>CircuitForge — Lightweight 3D Circuit &amp; Enclosure IDE</title>
+  <title>CircuitForge — 3D Circuit &amp; Enclosure IDE</title>
   <link rel="stylesheet" href="/tokens.css">
 </head>
 <body>
@@ -25,15 +25,23 @@
       <div class="cf-actions">
         <button class="cf-btn" id="btn-guide" type="button">Guide</button>
         <button class="cf-btn" id="btn-theme" type="button">Light</button>
+        <button class="cf-btn" id="btn-export-step" type="button">Export STEP</button>
         <button class="cf-btn cf-btn-primary" id="btn-export" type="button">Export JLC</button>
       </div>
     </header>
 
-    <main class="cf-workspace" id="workspace" data-mode="desktop">
+    <main class="cf-workspace" id="workspace" data-mode="desktop" data-view="view3d">
       <section class="cf-pane cf-pane-code" aria-label="Circuit code editor">
         <div class="cf-pane-header">
-          <span class="cf-pane-title">PowerSupply.tsx</span>
-          <button class="cf-btn" id="btn-undo" type="button" disabled>Undo</button>
+          <span class="cf-pane-title" id="code-pane-title">PowerSupply.tsx</span>
+          <div class="cf-toolbar-inline">
+            <button class="cf-btn" id="btn-new" type="button" title="New blank board">New</button>
+            <button class="cf-btn" id="btn-open" type="button" title="Open .tsx file">Open</button>
+            <button class="cf-btn" id="btn-save" type="button" title="Save .tsx file">Save</button>
+            <button class="cf-btn" id="btn-undo" type="button" disabled>Undo</button>
+            <button class="cf-btn" id="btn-redo" type="button" disabled>Redo</button>
+          </div>
+          <input id="file-open-input" type="file" accept=".tsx,.jsx,.txt" class="sr-only">
         </div>
         <label for="code-editor" class="sr-only">Circuit TSX Source</label>
         <textarea id="code-editor" class="cf-editor" spellcheck="false"></textarea>
@@ -42,19 +50,22 @@
 
       <section class="cf-pane cf-pane-viewport" aria-label="3D and PCB viewport">
         <div class="cf-pane-header">
-          <span class="cf-pane-title" id="viewport-title">3D Viewport — Live PCB &amp; Enclosure</span>
+          <span class="cf-pane-title" id="viewport-title">3D Viewport — WebGL2 PCB &amp; Enclosure</span>
           <span id="board-dims">72 x 48 mm</span>
         </div>
         <div class="cf-canvas-wrap">
-          <canvas id="cf-canvas" aria-label="Interactive 3D circuit board and enclosure canvas"></canvas>
-          <div class="cf-viewport-bar" role="toolbar" aria-label="Viewport layers">
+          <canvas id="cf-canvas-3d" class="cf-canvas" aria-label="Interactive WebGL2 3D circuit board and enclosure viewport"></canvas>
+          <canvas id="cf-canvas-2d" class="cf-canvas" hidden aria-label="2D PCB and parsed Gerber layer viewport"></canvas>
+          <div id="viewport-error" class="cf-viewport-msg" hidden role="alert"></div>
+          <div class="cf-viewport-bar" id="bar-3d" role="toolbar" aria-label="Viewport layers">
             <button class="cf-toggle" id="tog-front" type="button" aria-pressed="true">Front</button>
             <button class="cf-toggle" id="tog-back" type="button" aria-pressed="true">Back</button>
             <button class="cf-toggle" id="tog-enclosure" type="button" aria-pressed="true">Enclosure</button>
             <button class="cf-toggle" id="tog-reset" type="button" aria-pressed="false">Reset</button>
           </div>
+          <div class="cf-viewport-bar" id="bar-gerber" role="toolbar" aria-label="Gerber factory layers" hidden></div>
         </div>
-        <div class="cf-sliders" aria-label="Parametric enclosure controls">
+        <div class="cf-sliders" id="enclosure-sliders" aria-label="Parametric enclosure controls">
           <div class="cf-slider-group">
             <label class="cf-slider-label" for="sl-wall"><span>Wall</span><span id="val-wall">2.0 mm</span></label>
             <input id="sl-wall" type="range" min="1.2" max="4.0" step="0.2" value="2.0">
@@ -62,6 +73,10 @@
           <div class="cf-slider-group">
             <label class="cf-slider-label" for="sl-clear"><span>Clearance</span><span id="val-clear">1.5 mm</span></label>
             <input id="sl-clear" type="range" min="0.5" max="4.0" step="0.1" value="1.5">
+          </div>
+          <div class="cf-slider-group">
+            <label class="cf-slider-label" for="sl-height"><span>Height</span><span id="val-height">14.0 mm</span></label>
+            <input id="sl-height" type="range" min="6.0" max="40.0" step="0.5" value="14.0">
           </div>
           <div class="cf-slider-group">
             <label class="cf-slider-label" for="sl-explode"><span>Explode</span><span id="val-explode">10 mm</span></label>
@@ -106,17 +121,23 @@
             </div>
             <input id="part-search" class="cf-input" type="search" placeholder="Search ESP32, USB-C, 0805, C6186...">
             <div class="cf-part-list" id="part-list"></div>
+            <div class="cf-pager" id="part-pager">
+              <button class="cf-btn" id="btn-parts-prev" type="button" disabled>Prev</button>
+              <span id="part-page-info">Page 1</span>
+              <button class="cf-btn" id="btn-parts-next" type="button" disabled>Next</button>
+            </div>
           </div>
 
           <div class="cf-section" id="drc-section">
-            <div class="cf-section-head"><span>Board Checks (DRC / JLCDFM)</span></div>
+            <div class="cf-section-head"><span>Board Checks (DRC / jlc-lint)</span></div>
+            <div id="pcba-summary" class="cf-part-sub"></div>
             <div id="drc-list" class="cf-part-sub">Checking board...</div>
           </div>
         </div>
 
         <form class="cf-prompt-bar" id="prompt-form">
           <label for="prompt-input" class="sr-only">Ask AI to modify circuit</label>
-          <input id="prompt-input" class="cf-input" type="text" placeholder="Ask AI: e.g. Add status LED or enlarge board...">
+          <input id="prompt-input" class="cf-input" type="text" placeholder="Ask AI (requires live key or Ollama)...">
           <button class="cf-btn cf-btn-primary" type="submit">Run</button>
         </form>
       </aside>
@@ -124,14 +145,14 @@
 
     <footer class="cf-statusbar">
       <div class="cf-status-group">
-        <span><span class="cf-dot" id="drc-dot" data-state="ok"></span><span id="status-drc">DRC: 0 errors</span></span>
-        <span id="status-layers">2 Layers</span>
-        <span id="status-parts">6 Parts</span>
+        <span><span class="cf-dot" id="drc-dot" data-state="ok"></span><span id="status-drc">DRC: --</span></span>
+        <span id="status-layers">-- Layers</span>
+        <span id="status-parts">-- Parts</span>
       </div>
       <div class="cf-status-group">
-        <span>Grid: 0.1 mm</span>
-        <span id="status-fps">60 FPS</span>
-        <span>127.0.0.1</span>
+        <span id="status-renderer">3D: WebGL2</span>
+        <span id="status-fps">-- FPS</span>
+        <span id="status-endpoint"></span>
       </div>
     </footer>
   </div>
@@ -140,12 +161,12 @@
   <div class="cf-modal-backdrop" id="modal-guide" hidden>
     <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
       <h2 id="guide-title">How to Use CircuitForge (5-Minute Guide)</h2>
-      <p>CircuitForge lets you describe an electronics board in simple words, review safe green/red code edits, spin the live 3D board and its case, and export factory files for JLCPCB.</p>
+      <p>CircuitForge lets you design declarative PCBs and parametric enclosures, run real DRC + <code>jlc-lint</code> checks, preview real Three.js WebGL2 3D &amp; parsed RS-274X Gerbers, and export fabricable JLCPCB ZIP + STEP CAD archives.</p>
       <ol>
-        <li><strong>Add your AI Key:</strong> Click <em>AI Key</em> in the top-right to plug in OpenRouter, Gemini, Claude, OpenAI, or offline Ollama. Your key is never written to plain text.</li>
-        <li><strong>Spin &amp; inspect in 3D:</strong> Drag the center viewport to orbit, scroll to zoom, and slide <em>Wall</em>, <em>Clearance</em>, or <em>Explode</em> to adjust the 3D enclosure instantly.</li>
-        <li><strong>Ask AI to edit safely:</strong> Type a change like <em>"Add a status LED"</em> or <em>"Make board 80x54 mm"</em>. Review the green/red diff and click <em>Apply</em>.</li>
-        <li><strong>Check the bottom dot:</strong> Wait until it says <strong>DRC: 0 errors</strong>, then click <strong>Export JLC</strong> for Gerbers, drill holes, BOM, and Pick-and-Place CPL.</li>
+        <li><strong>Add your AI Key:</strong> Click <em>AI Key</em> to verify OpenRouter, Gemini, Claude, OpenAI, or local Ollama. Desktop stores keys in the OS keyring; Server/Browser holds them in session memory only.</li>
+        <li><strong>Inspect in 3D &amp; Gerber:</strong> Drag to orbit (1-finger touch), right-drag/Shift or 2-finger drag to pan, scroll/pinch to zoom. Slide <em>Wall</em>, <em>Clearance</em>, <em>Height</em>, and <em>Explode</em> to update the TSX &amp; DRC live.</li>
+        <li><strong>Verify parts &amp; CPL:</strong> Newly inserted parts default to <code>cplVerified="false"</code> until you confirm Pin-1 orientation in JLCPCB preview.</li>
+        <li><strong>Export Factory Files:</strong> Click <strong>Export JLC</strong> for Gerbers + PTH/NPTH drills + BOM/CPL ZIP, or <strong>Export STEP</strong> for an ISO-10303-21 CAD solid.</li>
       </ol>
       <div class="cf-modal-actions">
         <button class="cf-btn cf-btn-primary" id="btn-close-guide" type="button">Got it</button>
@@ -157,7 +178,7 @@
   <div class="cf-modal-backdrop" id="modal-vault" hidden>
     <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="vault-title">
       <h2 id="vault-title">BYOK AI Key Vault</h2>
-      <p>Your API key is verified against the real provider endpoint with SSRF DNS pinning and stored in OS keyring (Desktop) or session memory only (Server/Browser). Raw keys are never logged or echoed back.</p>
+      <p>Keys are verified live against the selected provider using SSRF DNS pinning and hop-by-hop redirect checks. Desktop uses the OS keyring; Server/Browser holds the key in session memory only.</p>
       <label for="vault-key-input" class="cf-field-label">API Key (leave blank for local Ollama)</label>
       <input id="vault-key-input" class="cf-input" type="password" autocomplete="off" placeholder="sk-or-v1-...">
       <div id="vault-msg" class="cf-key-meta"></div>
@@ -173,9 +194,10 @@
   <div class="cf-modal-backdrop" id="modal-export" hidden>
     <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
       <h2 id="export-title">JLCPCB Manufacturing Bundle</h2>
-      <p id="export-summary">Generated RS-274X Gerbers, Excellon drill, BOM.csv, and CPL.csv.</p>
+      <p id="export-summary">Preparing manufacturing files...</p>
       <pre id="export-preview" class="cf-export-pre"></pre>
       <div class="cf-modal-actions">
+        <button class="cf-btn cf-btn-primary" id="btn-download-zip" type="button">Download ZIP</button>
         <button class="cf-btn" id="btn-close-export" type="button">Close</button>
       </div>
     </div>

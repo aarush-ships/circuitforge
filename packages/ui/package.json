@@ -2,6 +2,7 @@
   "name": "circuitforge-ui",
   "version": "2.0.0",
   "private": true,
+  "type": "module",
   "license": "MIT",
   "scripts": {
     "build": "esbuild src/main.js --bundle --format=iife --target=es2020 --minify --outfile=app.js",
