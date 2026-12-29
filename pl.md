@@ -1,9 +1,11 @@
 # CircuitForge — Lightweight Rust-First 3D Circuit & Enclosure IDE (`pl.md`)
 
+> **v2.0 Remediation Note (Dec 29, 2026):** This document preserves the original Dec 24 design plan. The shipped v2.0 architecture uses `crates/cf-core` (stateful JSX parser, rotated-AABB/short/clearance DRC, `jlc-lint` `E001–W004`, `gerber-types` RS-274X + PTH/NPTH + `zip`), `crates/cf-parts`, `crates/cf-cad` (`truck-modeling` + `truck-stepio` STEP export), `crates/cf-ai` (`ureq` + `rustls` with DNS pinning, redirect revalidation, and `Zeroizing` keys), `crates/cf-api` (`serde_json`), `crates/cf-server` (CSPRNG CSRF, strict Host/Origin/CSP, bounded worker pool), and `packages/ui` (`three` WebGL2 + `three-mesh-bvh`, `@tracespace/parser`, `circuit-json`, local `IBM Plex` webfonts, WCAG AA `>= 4.5:1`). See [README.md](./README.md) and [docs/redteam-results.json](./docs/redteam-results.json) for current verified status.
+
 **Date:** December 24, 2026  
-**Targets:** Windows `.exe` & macOS `.dmg` (primary) · VS Code Extension · Android `.apk` (secondary)  
-**Architecture:** Rust Core (`Tauri v2` + `rig-core` + `cavalier_contours` + OS Keyring) + Thin WebGL2 3D Shell (`@tscircuit/runframe` + `manifold-3d` WASM)  
-**Goal:** Blazing-fast, tiny-footprint, BYOK AI-powered 3D circuit + PCB + enclosure editor that connects cleanly to JLCPCB/LCSC and shows every change live on screen.
+**Targets:** Windows `.exe` & macOS `.dmg` (split `aarch64`/`x86_64`) · VS Code Extension · Android `.apk` (R8 hardened)  
+**Architecture:** Rust Core (`Tauri v2` + `cf-ai` + `cf-cad` + `gerber-types` + OS Keyring) + Bundled WebGL2 Shell (`three` + `@tracespace/parser` + `circuit-json`)  
+**Goal:** Fast, tiny-footprint, BYOK AI-powered 3D circuit + PCB + enclosure editor that connects cleanly to JLCPCB/LCSC and shows every change live on screen.
 
 ---
 

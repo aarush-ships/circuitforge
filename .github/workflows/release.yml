@@ -8,39 +8,73 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   TAURI_CLI_VERSION: "2.13.1"
+  VSCE_VERSION: "4.1.1"
 
 jobs:
   check-rust-and-ui:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check UI, build bundle, and run JS tests
+        run: |
+          npm --prefix packages/ui ci --no-audit --no-fund
+          npm --prefix packages/ui test
+          npm --prefix packages/ui run build
+          node --test apps/vscode-ext/extension.test.js
+          node --test apps/desktop/android-overlay/overlay.test.mjs
+          node --check scripts/bundle-ui.mjs
+          node scripts/bundle-ui.mjs
+          test -f apps/desktop/dist/tokens.css
+          test ! -f apps/desktop/dist/pl.md
       - run: cargo fmt --all -- --check
       - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --release --bin cf-server --locked
-      - name: Check UI and extension JavaScript
-        run: |
-          node --check packages/ui/app.js
-          node --check apps/vscode-ext/extension.js
-          node --check scripts/bundle-ui.mjs
-          node scripts/bundle-ui.mjs
-          test -f apps/desktop/dist/tokens.css
 
-  # Create the GitHub Release first so every build job can attach to it,
-  # even if another platform fails or never gets a runner.
+  check-tauri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Install Tauri Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev
+      - run: |
+          npm --prefix packages/ui ci --no-audit --no-fund
+          npm --prefix packages/ui run build
+          node scripts/bundle-ui.mjs
+      - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings
+      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
   create-release:
-    needs: check-rust-and-ui
+    needs: [check-rust-and-ui, check-tauri]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Create release if missing
         env:
@@ -55,37 +89,57 @@ jobs:
           cat > notes.md <<NOTES
           ## Downloads
 
-          - **Android**: \`CircuitForge-${TAG#v}-android.apk\` (signed, arm64 + armv7). Allow "Install unknown apps" for your browser or file manager.
-          - **Windows**: \`CircuitForge_${TAG#v}_x64-setup.exe\`. The installer is not code-signed yet, so SmartScreen may say "Windows protected your PC": choose *More info → Run anyway*.
-          - **macOS**: universal \`.dmg\` (when the macOS runner is available).
-          - **VS Code**: \`circuitforge-vscode.vsix\`. Install with *Extensions → … → Install from VSIX*.
+          - **Android**: \`CircuitForge-${TAG#v}-android.apk\` (signed, arm64 + armv7, R8 hardened).
+          - **Windows**: \`CircuitForge_${TAG#v}_x64-setup.exe\` (signed if Azure Trusted Signing secrets are configured; otherwise SmartScreen may warn).
+          - **macOS**: split \`aarch64-apple-darwin\` and \`x86_64-apple-darwin\` \`.dmg\` builds.
+          - **VS Code**: \`circuitforge-vscode.vsix\`.
           NOTES
           gh release create "$TAG" --verify-tag --title "CircuitForge $TAG" --notes-file notes.md --generate-notes
 
   build-desktop:
     needs: create-release
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: windows-latest
-            args: ""
-          - platform: macos-latest
-            args: "--target universal-apple-darwin"
+            rust_target: ""
+            args: "-- --locked"
+          - platform: macos-15
+            rust_target: "aarch64-apple-darwin"
+            args: "--target aarch64-apple-darwin -- --locked"
+          - platform: macos-15-intel
+            rust_target: "x86_64-apple-darwin"
+            args: "--target x86_64-apple-darwin -- --locked"
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: Swatinem/rust-cache@v2
+          targets: ${{ matrix.rust_target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri
-      - uses: tauri-apps/tauri-action@v0
+      - name: Build UI assets
+        run: npm --prefix packages/ui ci --no-audit --no-fund && npm --prefix packages/ui run build
+      - name: Optional Windows Azure Trusted Signing check
+        if: matrix.platform == 'windows-latest'
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+        run: |
+          if [ -z "$AZURE_SIGNING_ENDPOINT" ]; then
+            echo "::notice::Azure Trusted Signing secrets not configured; Windows installer will be unsigned."
+          else
+            echo "Azure Trusted Signing endpoint detected; configure signCommand in tauri.conf.json for production signing."
+          fi
+        shell: bash
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -105,24 +159,24 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
-      - run: npx --yes @vscode/vsce package --no-dependencies --out circuitforge-vscode.vsix
+      - run: npx --yes "@vscode/vsce@${VSCE_VERSION}" package --no-dependencies --out circuitforge-vscode.vsix
         working-directory: apps/vscode-ext
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: circuitforge-vscode-vsix
           path: apps/vscode-ext/*.vsix
 
   build-android:
-    needs: check-rust-and-ui
+    needs: [check-rust-and-ui, check-tauri]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Check signing secrets
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -130,45 +184,50 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -z "$KS" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
-            echo "::error::Android signing secrets are missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS). Unsigned APKs cannot be installed."
+            echo "::error::Android signing secrets are missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS)."
             exit 1
           fi
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
       - name: Install Android SDK & NDK
         run: |
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri
+      - name: Build UI assets
+        run: npm --prefix packages/ui ci --no-audit --no-fund && npm --prefix packages/ui run build
       - run: cargo install tauri-cli --version "${TAURI_CLI_VERSION}" --locked
-      - run: cargo tauri android init --ci
+      - name: Init Android project and apply committed hardening overlay
         working-directory: apps/desktop
-      - run: cargo tauri android build --apk --target aarch64 --target armv7
+        run: |
+          cargo tauri android init --ci
+          node android-overlay/apply-overlay.mjs
+      - run: cargo tauri android build --apk --target aarch64 --target armv7 -- --locked
         working-directory: apps/desktop
-      - name: Sign APK
+      - name: Sign APK with guaranteed keystore cleanup
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/aligned.apk"' EXIT
           BT="${ANDROID_HOME}/build-tools/35.0.0"
           UNSIGNED=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)
           test -n "$UNSIGNED" || { echo "::error::No unsigned release APK found"; exit 1; }
-          echo "Signing $UNSIGNED"
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           mkdir -p dist-apk
           "$BT/zipalign" -f -p 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
@@ -177,22 +236,23 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
             --ks-key-alias "$ANDROID_KEY_ALIAS" --out "$OUT" "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | grep -v -i "password"
-          rm -f "$RUNNER_TEMP/release.keystore"
           unzip -l "$OUT" | grep -E "lib/(arm64-v8a|armeabi-v7a)/"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: circuitforge-android-apk
           path: dist-apk/*.apk
 
   attach-release-assets:
     needs: [create-release, build-desktop, build-vscode, build-android]
+    permissions:
+      contents: write
     if: >-
       always() &&
       startsWith(github.ref, 'refs/tags/v') &&
       needs.create-release.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           path: release-artifacts
       - name: Upload VSIX and signed APK to GitHub Release
