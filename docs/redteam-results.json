@@ -1,7 +1,186 @@
 {
   "schema_version": 2,
-  "status": "pending_verification",
-  "note": "Previous hardcoded 15/15 passing claims removed in Phase 0 (CF-26). This file will be regenerated strictly from automated test execution in Phase 4.",
-  "commit_sha": "0295e9060fc27b7eeb857fe76bfe03c77d858b67",
-  "results": []
+  "generated_at": "2026-12-29T12:31:53.197Z",
+  "commit_sha": "60d7ee14d247ed1c6990829d775a5197ccbb1a5d",
+  "all_passed": true,
+  "passed_checks": 16,
+  "total_checks": 16,
+  "results": [
+    {
+      "id": "rust-clippy",
+      "name": "Workspace Clippy (-D warnings)",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": null,
+      "tests_failed": null,
+      "duration_ms": 376,
+      "detail": "Exit 0"
+    },
+    {
+      "id": "rust-core-security",
+      "name": "SSRF, DNS Pinning, Redirects, Path Confinement, Keyring Allowlist",
+      "command": "cargo test -p cf-core --test security_tests",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 6,
+      "tests_failed": 0,
+      "duration_ms": 1790,
+      "detail": "6 passed, 0 failed"
+    },
+    {
+      "id": "rust-core-parser",
+      "name": "Strict JSX Lexer/Parser (multi-line, comments, NaN, layers, pkg dims)",
+      "command": "cargo test -p cf-core --test parser_tests",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 4,
+      "tests_failed": 0,
+      "duration_ms": 552,
+      "detail": "4 passed, 0 failed"
+    },
+    {
+      "id": "rust-core-drc",
+      "name": "Spatial/Electrical DRC (rotated AABB, shorts, clearance, cavity, LCSC)",
+      "command": "cargo test -p cf-core --test drc_tests",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 2,
+      "tests_failed": 0,
+      "duration_ms": 561,
+      "detail": "2 passed, 0 failed"
+    },
+    {
+      "id": "rust-core-export",
+      "name": "Gerber Round-Trip (gerber_parser 0.5), PTH/NPTH, BOM/CPL, CSV Injection, ZIP",
+      "command": "cargo test -p cf-core --test export_tests",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 3,
+      "tests_failed": 0,
+      "duration_ms": 1019,
+      "detail": "3 passed, 0 failed"
+    },
+    {
+      "id": "rust-parts-lint",
+      "name": "jlc-lint PCBA Rules (E001-W004, LCSC, R/C, Basic swaps)",
+      "command": "cargo test -p cf-parts",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 5,
+      "tests_failed": 0,
+      "duration_ms": 145,
+      "detail": "5 passed, 0 failed"
+    },
+    {
+      "id": "rust-cad-step",
+      "name": "Real ISO-10303-21 STEP B-Rep Export (cf-cad)",
+      "command": "cargo test -p cf-cad",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 2,
+      "tests_failed": 0,
+      "duration_ms": 4296,
+      "detail": "2 passed, 0 failed"
+    },
+    {
+      "id": "rust-ai-byok",
+      "name": "Real BYOK HTTPS AI Client, 401 Redaction & Redirect Block (cf-ai)",
+      "command": "cargo test -p cf-ai",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 5,
+      "tests_failed": 0,
+      "duration_ms": 5319,
+      "detail": "5 passed, 0 failed"
+    },
+    {
+      "id": "rust-api",
+      "name": "Shared JSON API Layer (cf-api)",
+      "command": "cargo test -p cf-api",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 7,
+      "tests_failed": 0,
+      "duration_ms": 1486,
+      "detail": "7 passed, 0 failed"
+    },
+    {
+      "id": "rust-server-sec",
+      "name": "Loopback Server Host/Origin/CSRF/TE/CL/CSP/ZIP/STEP (cf-server)",
+      "command": "cargo test -p cf-server --test server_security",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 5,
+      "tests_failed": 0,
+      "duration_ms": 2791,
+      "detail": "5 passed, 0 failed"
+    },
+    {
+      "id": "ui-build",
+      "name": "UI esbuild Bundle (Three.js WebGL2 + @tracespace/parser + circuit-json)",
+      "command": "npm --prefix packages/ui run build",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": null,
+      "tests_failed": null,
+      "duration_ms": 505,
+      "detail": "Exit 0"
+    },
+    {
+      "id": "ui-tests",
+      "name": "UI Tests (LCS diff, JSX escape, circuit-json, Gerber AST, WCAG AA contrast)",
+      "command": "npm --prefix packages/ui test",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 5,
+      "tests_failed": 0,
+      "duration_ms": 431,
+      "detail": "5 passed, 0 failed"
+    },
+    {
+      "id": "vscode-ext",
+      "name": "VS Code Extension Security & Lifecycle Tests",
+      "command": "node --test apps/vscode-ext/extension.test.js",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 5,
+      "tests_failed": 0,
+      "duration_ms": 255,
+      "detail": "5 passed, 0 failed"
+    },
+    {
+      "id": "android-overlay",
+      "name": "Android Manifest & Gradle R8 Hardening Overlay Tests",
+      "command": "node --test apps/desktop/android-overlay/overlay.test.mjs",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 2,
+      "tests_failed": 0,
+      "duration_ms": 215,
+      "detail": "2 passed, 0 failed"
+    },
+    {
+      "id": "tauri-clippy",
+      "name": "Tauri Desktop Clippy (-D warnings)",
+      "command": "cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": null,
+      "tests_failed": null,
+      "duration_ms": 626,
+      "detail": "Exit 0"
+    },
+    {
+      "id": "tauri-test",
+      "name": "Tauri Desktop Rust Unit Tests",
+      "command": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": true,
+      "tests_passed": 1,
+      "tests_failed": 0,
+      "duration_ms": 1111,
+      "detail": "1 passed, 0 failed"
+    }
+  ]
 }
