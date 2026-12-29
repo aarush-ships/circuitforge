@@ -94,10 +94,19 @@ fn is_blocked_ip_checks_all_ranges_and_mapped_v6() {
     assert!(is_blocked_ip(IpAddr::from_str("127.0.0.1").unwrap(), false));
     assert!(!is_blocked_ip(IpAddr::from_str("127.0.0.1").unwrap(), true));
     assert!(is_blocked_ip(IpAddr::from_str("100.64.0.1").unwrap(), true));
-    assert!(is_blocked_ip(IpAddr::from_str("::ffff:10.0.0.1").unwrap(), true));
+    assert!(is_blocked_ip(
+        IpAddr::from_str("::ffff:10.0.0.1").unwrap(),
+        true
+    ));
     assert!(!is_blocked_ip(IpAddr::from_str("1.1.1.1").unwrap(), false));
-    assert!(is_blocked_ip(IpAddr::from_str("172.20.1.1").unwrap(), false));
-    assert!(!is_blocked_ip(IpAddr::from_str("172.32.0.1").unwrap(), false));
+    assert!(is_blocked_ip(
+        IpAddr::from_str("172.20.1.1").unwrap(),
+        false
+    ));
+    assert!(!is_blocked_ip(
+        IpAddr::from_str("172.32.0.1").unwrap(),
+        false
+    ));
 }
 
 #[test]

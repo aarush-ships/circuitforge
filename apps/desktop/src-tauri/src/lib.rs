@@ -28,7 +28,8 @@ fn export_jlc(code: String) -> String {
 fn export_jlc_zip(code: String) -> String {
     match cf_api::export_jlc_zip(&code) {
         Ok((bytes, filename)) => {
-            const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            const TBL: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
             let mut b64 = String::with_capacity(bytes.len().div_ceil(3) * 4);
             for chunk in bytes.chunks(3) {
                 let b0 = chunk[0] as u32;
@@ -37,8 +38,16 @@ fn export_jlc_zip(code: String) -> String {
                 let n = (b0 << 16) | (b1 << 8) | b2;
                 b64.push(TBL[((n >> 18) & 63) as usize] as char);
                 b64.push(TBL[((n >> 12) & 63) as usize] as char);
-                b64.push(if chunk.len() > 1 { TBL[((n >> 6) & 63) as usize] as char } else { '=' });
-                b64.push(if chunk.len() > 2 { TBL[(n & 63) as usize] as char } else { '=' });
+                b64.push(if chunk.len() > 1 {
+                    TBL[((n >> 6) & 63) as usize] as char
+                } else {
+                    '='
+                });
+                b64.push(if chunk.len() > 2 {
+                    TBL[(n & 63) as usize] as char
+                } else {
+                    '='
+                });
             }
             format!(
                 "{{\"ok\":true,\"filename\":\"{}\",\"zipBase64\":\"{}\"}}",
@@ -113,7 +122,7 @@ fn delete_byok_key(app: tauri::AppHandle, base_url: String, allow_local_ollama: 
         Ok(a) => a,
         Err(err_json) => return err_json,
     };
-    if app.keyring().store.delete_password(&account).is_err() {
+    if app.keyring().store.delete(&account).is_err() {
         return "{\"ok\":false,\"error\":\"KEYRING_DELETE_FAILED\"}".to_string();
     }
     "{\"ok\":true}".to_string()

@@ -37,15 +37,36 @@ fn emits_all_jlc_layers_pads_dynamic_apertures_and_roundtrips_gerber_parser() {
     assert!(!bundle.f_silk_gbr.is_empty());
     assert!(!bundle.b_silk_gbr.is_empty());
     assert!(bundle.pth_drl.contains(";FILE_FORMAT=3:3"));
-    assert!(bundle.pth_drl.contains("T1C0.3500"), "Dynamic tool table must use 0.35mm drill: {}", bundle.pth_drl);
-    assert!(bundle.npth_drl.contains("T1C3.2000"), "NPTH must emit real 3.2mm mounting holes: {}", bundle.npth_drl);
+    assert!(
+        bundle.pth_drl.contains("T1C0.3500"),
+        "Dynamic tool table must use 0.35mm drill: {}",
+        bundle.pth_drl
+    );
+    assert!(
+        bundle.npth_drl.contains("T1C3.2000"),
+        "NPTH must emit real 3.2mm mounting holes: {}",
+        bundle.npth_drl
+    );
 
     // Dynamic apertures must reflect actual trace width 0.5 mm (not hardcoded 0.25 mm only)
-    assert!(bundle.f_cu_gbr.contains("%ADD10C,0.5*%"), "F.Cu must define 0.5mm aperture: {}", bundle.f_cu_gbr);
+    assert!(
+        bundle.f_cu_gbr.contains("%ADD10C,0.5*%"),
+        "F.Cu must define 0.5mm aperture: {}",
+        bundle.f_cu_gbr
+    );
     // Component pads must be flashed on F.Cu, F.Mask, F.Paste
-    assert!(bundle.f_cu_gbr.matches("D03*").count() > 5, "F.Cu must flash real component pads + vias");
-    assert!(bundle.f_paste_gbr.matches("D03*").count() >= 4, "F.Paste must flash SMD pads");
-    assert!(bundle.f_mask_gbr.matches("D03*").count() >= 4, "F.Mask must flash mask openings");
+    assert!(
+        bundle.f_cu_gbr.matches("D03*").count() > 5,
+        "F.Cu must flash real component pads + vias"
+    );
+    assert!(
+        bundle.f_paste_gbr.matches("D03*").count() >= 4,
+        "F.Paste must flash SMD pads"
+    );
+    assert!(
+        bundle.f_mask_gbr.matches("D03*").count() >= 4,
+        "F.Mask must flash mask openings"
+    );
 
     // Round-trip EVERY generated Gerber layer through gerber_parser 0.5.0
     let mut layers: Vec<(&str, &str)> = vec![
@@ -65,7 +86,11 @@ fn emits_all_jlc_layers_pads_dynamic_apertures_and_roundtrips_gerber_parser() {
     for (name, content) in layers {
         let reader = BufReader::new(content.as_bytes());
         let parsed = gerber_parser::parse(reader);
-        assert!(parsed.is_ok(), "gerber_parser failed on {name}: {:?}", parsed.err());
+        assert!(
+            parsed.is_ok(),
+            "gerber_parser failed on {name}: {:?}",
+            parsed.err()
+        );
     }
 }
 
@@ -76,22 +101,41 @@ fn cpl_applies_c2297_offset_and_bottom_mirroring_and_bom_prevents_w002_and_csv_i
 
     // D1 has rot=90 + C2297 offset 180 = 270.0 deg on Top
     assert!(
-        bundle.cpl_csv.contains("\"D1\",\"30.000mm\",\"14.000mm\",\"Top\",\"270.0\""),
+        bundle
+            .cpl_csv
+            .contains("\"D1\",\"30.000mm\",\"14.000mm\",\"Top\",\"270.0\""),
         "CPL D1 missing offset 270.0: {}",
         bundle.cpl_csv
     );
     // D2 has rot=0 + offset 180 = 180, bottom mirrored (180 - 180) mod 360 = 0.0 deg on Bottom
     assert!(
-        bundle.cpl_csv.contains("\"D2\",\"36.000mm\",\"14.000mm\",\"Bottom\",\"0.0\""),
+        bundle
+            .cpl_csv
+            .contains("\"D2\",\"36.000mm\",\"14.000mm\",\"Bottom\",\"0.0\""),
         "CPL D2 missing bottom mirroring: {}",
         bundle.cpl_csv
     );
 
     // BOM must group strictly by canonical LCSC -> R1 and R2 MUST be combined into ONE row with Quantity 2!
-    let c17414_rows = bundle.bom_csv.lines().filter(|l| l.contains("C17414")).count();
-    assert_eq!(c17414_rows, 1, "BOM must group R1 & R2 by canonical LCSC to prevent W002: {}", bundle.bom_csv);
-    assert!(bundle.bom_csv.contains("Quantity"), "BOM must include Quantity column");
-    assert!(bundle.bom_csv.contains("\"2\""), "Combined R1/R2 row must have Quantity 2: {}", bundle.bom_csv);
+    let c17414_rows = bundle
+        .bom_csv
+        .lines()
+        .filter(|l| l.contains("C17414"))
+        .count();
+    assert_eq!(
+        c17414_rows, 1,
+        "BOM must group R1 & R2 by canonical LCSC to prevent W002: {}",
+        bundle.bom_csv
+    );
+    assert!(
+        bundle.bom_csv.contains("Quantity"),
+        "BOM must include Quantity column"
+    );
+    assert!(
+        bundle.bom_csv.contains("\"2\""),
+        "Combined R1/R2 row must have Quantity 2: {}",
+        bundle.bom_csv
+    );
 
     // CSV formula injection neutralization: leading `=` must be prefixed with `'`
     assert!(
@@ -126,9 +170,16 @@ fn zip_archive_contains_all_required_jlcpcb_files() {
         "BOM.csv",
         "CPL.csv",
     ] {
-        assert!(names.contains(&expected.to_string()), "Missing {expected} in zip: {names:?}");
+        assert!(
+            names.contains(&expected.to_string()),
+            "Missing {expected} in zip: {names:?}"
+        );
     }
     let mut bom = String::new();
-    archive.by_name("BOM.csv").unwrap().read_to_string(&mut bom).unwrap();
+    archive
+        .by_name("BOM.csv")
+        .unwrap()
+        .read_to_string(&mut bom)
+        .unwrap();
     assert!(bom.contains("C2913202"));
 }

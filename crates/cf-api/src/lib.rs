@@ -326,14 +326,24 @@ pub fn export_jlc_zip(code: &str) -> Result<(Vec<u8>, String), ApiResponse> {
         )
     })?;
     let bytes = export::generate_jlc_zip(&doc).map_err(|e| {
-        ApiResponse::err(500, serde_json::json!({ "ok": false, "error": e }).to_string())
+        ApiResponse::err(
+            500,
+            serde_json::json!({ "ok": false, "error": e }).to_string(),
+        )
     })?;
     let safe_name: String = doc
         .name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .collect();
-    let filename = format!("{}-jlc.zip", if safe_name.is_empty() { "circuit" } else { &safe_name });
+    let filename = format!(
+        "{}-jlc.zip",
+        if safe_name.is_empty() {
+            "circuit"
+        } else {
+            &safe_name
+        }
+    );
     Ok((bytes, filename))
 }
 
@@ -346,14 +356,24 @@ pub fn export_step(code: &str) -> Result<(String, String), ApiResponse> {
         )
     })?;
     let step = cf_cad::export_step(&doc).map_err(|e| {
-        ApiResponse::err(422, serde_json::json!({ "ok": false, "error": e }).to_string())
+        ApiResponse::err(
+            422,
+            serde_json::json!({ "ok": false, "error": e }).to_string(),
+        )
     })?;
     let safe_name: String = doc
         .name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .collect();
-    let filename = format!("{}.step", if safe_name.is_empty() { "circuit" } else { &safe_name });
+    let filename = format!(
+        "{}.step",
+        if safe_name.is_empty() {
+            "circuit"
+        } else {
+            &safe_name
+        }
+    );
     Ok((step, filename))
 }
 

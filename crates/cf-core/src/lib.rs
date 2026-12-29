@@ -46,7 +46,10 @@ export default function PowerSupply() {
         );
         // U1 (C2913202) is an Extended feeder part -> jlc-lint W001 must honestly warn!
         assert!(
-            report.issues.iter().any(|i| i.code == "W001" && i.target.contains("U1")),
+            report
+                .issues
+                .iter()
+                .any(|i| i.code == "W001" && i.target.contains("U1")),
             "Expected W001 warning for Extended ESP32-S3, got {:?}",
             report.issues
         );
@@ -79,7 +82,9 @@ export default function PowerSupply() {
         assert!(bundle.edge_cuts_gbr.contains("X72000000Y48000000D01*"));
         assert!(bundle.pth_drl.contains("METRIC,TZ"));
         assert!(bundle.bom_csv.contains("C2913202"));
-        assert!(bundle.cpl_csv.contains("\"U1\",\"52.000mm\",\"24.000mm\",\"Top\",\"0.0\""));
+        assert!(bundle
+            .cpl_csv
+            .contains("\"U1\",\"52.000mm\",\"24.000mm\",\"Top\",\"0.0\""));
     }
 
     #[test]

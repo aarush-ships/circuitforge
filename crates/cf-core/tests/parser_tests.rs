@@ -66,7 +66,10 @@ fn rejects_unknown_tags_and_unknown_attributes_with_line_number() {
     let unknown_tag = "<Board size={[50, 40]} layers={2}>\n  <MysteryPart id=\"X1\" />\n</Board>";
     let err: ParseError = parse_circuit_tsx(unknown_tag).unwrap_err();
     assert_eq!(err.line, 2);
-    assert!(err.message.to_lowercase().contains("unknown") || err.message.contains("MysteryPart"), "{err}");
+    assert!(
+        err.message.to_lowercase().contains("unknown") || err.message.contains("MysteryPart"),
+        "{err}"
+    );
 
     let unknown_attr = "<Board size={[50, 40]} layers={2}>\n  <Resistor id=\"R1\" bogus=\"1\" x={10} y={10} />\n</Board>";
     let err2 = parse_circuit_tsx(unknown_attr).unwrap_err();
@@ -91,7 +94,10 @@ fn rejects_nan_infinity_non_positive_dims_and_extra_size_elements() {
         "<Board size={[50, 40]} layers={2}><Trace net=\"V\" x1={0} y1={0} x2={10} y2={10} width={0.2} layer=\"bogus\" /></Board>",
     ];
     for src in cases {
-        assert!(parse_circuit_tsx(src).is_err(), "Expected parse error for: {src}");
+        assert!(
+            parse_circuit_tsx(src).is_err(),
+            "Expected parse error for: {src}"
+        );
     }
 }
 

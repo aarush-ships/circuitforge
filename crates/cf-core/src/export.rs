@@ -59,8 +59,8 @@ impl JlcExportBundle {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum ApertureKey {
-    Circle(i64),       // diameter in nm (mm * 1_000_000)
-    Rect(i64, i64),    // (w, h) in nm
+    Circle(i64),    // diameter in nm (mm * 1_000_000)
+    Rect(i64, i64), // (w, h) in nm
 }
 
 struct GerberLayerBuilder {
@@ -109,8 +109,9 @@ impl GerberLayerBuilder {
 
     fn select(&mut self, dcode: i32) {
         if self.active_dcode != Some(dcode) {
-            self.ops
-                .push(Command::FunctionCode(FunctionCode::DCode(DCode::SelectAperture(dcode))));
+            self.ops.push(Command::FunctionCode(FunctionCode::DCode(
+                DCode::SelectAperture(dcode),
+            )));
             self.active_dcode = Some(dcode);
         }
     }
@@ -118,39 +119,38 @@ impl GerberLayerBuilder {
     fn coords(x_mm: f64, y_mm: f64) -> Coordinates {
         let x = CoordinateNumber::new((x_mm * 1_000_000.0).round() as i64);
         let y = CoordinateNumber::new((y_mm * 1_000_000.0).round() as i64);
-        Coordinates::new(Some(x), Some(y), CoordinateFormat::new(ZeroOmission::Leading, CoordinateMode::Absolute, 4, 6))
+        Coordinates::new(
+            Some(x),
+            Some(y),
+            CoordinateFormat::new(ZeroOmission::Leading, CoordinateMode::Absolute, 4, 6),
+        )
     }
 
     fn draw_line(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, width_mm: f64) {
         let dc = self.ensure_circle(width_mm);
         self.select(dc);
-        self.ops
-            .push(Command::FunctionCode(FunctionCode::DCode(DCode::Operation(Operation::Move(
-                Some(Self::coords(x1, y1)),
-            )))));
-        self.ops
-            .push(Command::FunctionCode(FunctionCode::DCode(DCode::Operation(Operation::Interpolate(
-                Some(Self::coords(x2, y2)),
-                None,
-            )))));
+        self.ops.push(Command::FunctionCode(FunctionCode::DCode(
+            DCode::Operation(Operation::Move(Some(Self::coords(x1, y1)))),
+        )));
+        self.ops.push(Command::FunctionCode(FunctionCode::DCode(
+            DCode::Operation(Operation::Interpolate(Some(Self::coords(x2, y2)), None)),
+        )));
     }
 
     fn flash_circle(&mut self, x_mm: f64, y_mm: f64, diameter_mm: f64) {
         let dc = self.ensure_circle(diameter_mm);
         self.select(dc);
-        self.ops
-            .push(Command::FunctionCode(FunctionCode::DCode(DCode::Operation(Operation::Flash(
-                Some(Self::coords(x_mm, y_mm)),
-            )))));
+        self.ops.push(Command::FunctionCode(FunctionCode::DCode(
+            DCode::Operation(Operation::Flash(Some(Self::coords(x_mm, y_mm)))),
+        )));
     }
 
     fn flash_rect(&mut self, x_mm: f64, y_mm: f64, w_mm: f64, h_mm: f64) {
         let dc = self.ensure_rect(w_mm, h_mm);
         self.select(dc);
-        self.ops
-            .push(Command::FunctionCode(FunctionCode::DCode(DCode::Operation(Operation::Flash(
-                Some(Self::coords(x_mm, y_mm)),
-            )))));
+        self.ops.push(Command::FunctionCode(FunctionCode::DCode(
+            DCode::Operation(Operation::Flash(Some(Self::coords(x_mm, y_mm)))),
+        )));
     }
 
     fn finish(self) -> String {
@@ -176,7 +176,9 @@ impl GerberLayerBuilder {
         defs.sort_by_key(|(code, _)| *code);
         for (code, key) in defs {
             let ap = match key {
-                ApertureKey::Circle(d_nm) => Aperture::Circle(Circle::new(d_nm as f64 / 1_000_000.0)),
+                ApertureKey::Circle(d_nm) => {
+                    Aperture::Circle(Circle::new(d_nm as f64 / 1_000_000.0))
+                }
                 ApertureKey::Rect(w_nm, h_nm) => Aperture::Rectangle(Rectangular::new(
                     w_nm as f64 / 1_000_000.0,
                     h_nm as f64 / 1_000_000.0,
@@ -258,9 +260,7 @@ fn build_excellon(header_comment: &str, holes: &[(f64, f64, f64)]) -> String {
 /// RFC-4180 CSV quote with spreadsheet formula injection neutralization.
 pub fn csv_field(raw: &str) -> String {
     let trimmed_start = raw.trim_start_matches(' ');
-    let neutralized = if trimmed_start
-        .starts_with(['=', '+', '-', '@', '\t', '\r'])
-    {
+    let neutralized = if trimmed_start.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         format!("'{raw}")
     } else {
         raw.to_string()
@@ -417,7 +417,8 @@ pub fn generate_jlc_export(doc: &CircuitDoc) -> JlcExportBundle {
         }
     }
 
-    let mut bom_csv = String::from("\"Comment\",\"Designator\",\"Footprint\",\"Quantity\",\"LCSC Part #\"\r\n");
+    let mut bom_csv =
+        String::from("\"Comment\",\"Designator\",\"Footprint\",\"Quantity\",\"LCSC Part #\"\r\n");
     for (lcsc, agg) in bom_by_lcsc {
         bom_csv.push_str(&format!(
             "{},{},{},{},{}\r\n",
@@ -495,7 +496,8 @@ pub fn generate_jlc_zip(doc: &CircuitDoc) -> Result<Vec<u8>, String> {
             zip.write_all(body.as_bytes())
                 .map_err(|e| format!("ZIP write_all failed: {e}"))?;
         }
-        zip.finish().map_err(|e| format!("ZIP finish failed: {e}"))?;
+        zip.finish()
+            .map_err(|e| format!("ZIP finish failed: {e}"))?;
     }
     Ok(cursor.into_inner())
 }

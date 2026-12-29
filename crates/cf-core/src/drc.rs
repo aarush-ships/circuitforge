@@ -75,12 +75,7 @@ fn on_segment(ax: f64, ay: f64, bx: f64, by: f64, px: f64, py: f64) -> bool {
         && py <= ay.max(by) + 1e-9
 }
 
-fn segments_intersect(
-    a1: (f64, f64),
-    a2: (f64, f64),
-    b1: (f64, f64),
-    b2: (f64, f64),
-) -> bool {
+fn segments_intersect(a1: (f64, f64), a2: (f64, f64), b1: (f64, f64), b2: (f64, f64)) -> bool {
     let o1 = orient(a1.0, a1.1, a2.0, a2.1, b1.0, b1.1);
     let o2 = orient(a1.0, a1.1, a2.0, a2.1, b2.0, b2.1);
     let o3 = orient(b1.0, b1.1, b2.0, b2.1, a1.0, a1.1);
@@ -96,12 +91,7 @@ fn segments_intersect(
         || (o4.abs() < 1e-9 && on_segment(b1.0, b1.1, b2.0, b2.1, a2.0, a2.1))
 }
 
-fn segment_to_segment_dist(
-    a1: (f64, f64),
-    a2: (f64, f64),
-    b1: (f64, f64),
-    b2: (f64, f64),
-) -> f64 {
+fn segment_to_segment_dist(a1: (f64, f64), a2: (f64, f64), b1: (f64, f64), b2: (f64, f64)) -> f64 {
     if segments_intersect(a1, a2, b1, b2) {
         return 0.0;
     }
@@ -281,7 +271,8 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
             if a.layer != b.layer || a.net == b.net {
                 continue;
             }
-            let dist = segment_to_segment_dist((a.x1, a.y1), (a.x2, a.y2), (b.x1, b.y1), (b.x2, b.y2));
+            let dist =
+                segment_to_segment_dist((a.x1, a.y1), (a.x2, a.y2), (b.x1, b.y1), (b.x2, b.y2));
             let touch_thresh = (a.width_mm + b.width_mm) / 2.0;
             if dist < touch_thresh {
                 issues.push(DrcIssue {
@@ -376,7 +367,9 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
                 code: "DRC-FLOATING-NET".to_string(),
                 severity: Severity::Warning,
                 target: net.clone(),
-                message: format!("Net `{net}` is connected to only one declared node (possible floating net)"),
+                message: format!(
+                    "Net `{net}` is connected to only one declared node (possible floating net)"
+                ),
             });
         }
     }
@@ -428,14 +421,16 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
     for c in &doc.components {
         let lcsc_norm = c.lcsc.trim().to_ascii_uppercase();
         if is_valid_lcsc_id(&lcsc_norm) {
-            let entry = bom_groups.entry(lcsc_norm.clone()).or_insert_with(|| BomInputItem {
-                refs: Vec::new(),
-                lcsc: lcsc_norm,
-                value: c.part.clone(),
-                package: c.package.clone(),
-                side: c.layer.clone(),
-                dnp: c.dnp,
-            });
+            let entry = bom_groups
+                .entry(lcsc_norm.clone())
+                .or_insert_with(|| BomInputItem {
+                    refs: Vec::new(),
+                    lcsc: lcsc_norm,
+                    value: c.part.clone(),
+                    package: c.package.clone(),
+                    side: c.layer.clone(),
+                    dnp: c.dnp,
+                });
             if !c.dnp {
                 entry.dnp = false;
                 if entry.side != c.layer && !entry.refs.is_empty() {
@@ -490,8 +485,14 @@ pub fn run_drc(doc: &CircuitDoc) -> DrcReport {
         });
     }
 
-    let errors = issues.iter().filter(|i| i.severity == Severity::Error).count();
-    let warnings = issues.iter().filter(|i| i.severity == Severity::Warning).count();
+    let errors = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .count();
+    let warnings = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Warning)
+        .count();
 
     DrcReport {
         errors,

@@ -71,9 +71,13 @@ impl std::fmt::Display for AiError {
         match self {
             AiError::BlockedUrl(msg) => write!(f, "Blocked endpoint URL: {msg}"),
             AiError::MissingKey => write!(f, "API key is required for cloud providers"),
-            AiError::HttpStatus { status, message } => write!(f, "Provider returned HTTP {status}: {message}"),
+            AiError::HttpStatus { status, message } => {
+                write!(f, "Provider returned HTTP {status}: {message}")
+            }
             AiError::Network(msg) => write!(f, "Network error: {msg}"),
-            AiError::TooManyRedirects => write!(f, "Exceeded maximum redirect hops ({MAX_REDIRECT_HOPS})"),
+            AiError::TooManyRedirects => {
+                write!(f, "Exceeded maximum redirect hops ({MAX_REDIRECT_HOPS})")
+            }
             AiError::InvalidResponse(msg) => write!(f, "Invalid provider response: {msg}"),
         }
     }
@@ -114,7 +118,11 @@ fn build_pinned_agent(pinned_addr: SocketAddr) -> Agent {
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_global(Some(REQUEST_TIMEOUT))
         .build();
-    Agent::with_parts(config, DefaultConnector::default(), PinnedResolver { addr: pinned_addr })
+    Agent::with_parts(
+        config,
+        DefaultConnector::default(),
+        PinnedResolver { addr: pinned_addr },
+    )
 }
 
 fn redact_secret(text: &str, api_key: &str) -> String {
@@ -190,7 +198,9 @@ fn send_pinned_request(
                 .headers()
                 .get("location")
                 .and_then(|v| v.to_str().ok())
-                .ok_or_else(|| AiError::InvalidResponse("Redirect missing Location header".to_string()))?;
+                .ok_or_else(|| {
+                    AiError::InvalidResponse("Redirect missing Location header".to_string())
+                })?;
             let (next_url, next_addr) =
                 validate_redirect_target(&current_url, location, allow_local_ollama)
                     .map_err(|e| AiError::BlockedUrl(e.0))?;
@@ -252,7 +262,10 @@ pub fn verify_provider_key(
             let root = base.strip_suffix("/v1").unwrap_or(base);
             format!("{root}/api/tags")
         }
-        ProviderKind::OpenRouter | ProviderKind::OpenAi | ProviderKind::Anthropic | ProviderKind::Gemini => {
+        ProviderKind::OpenRouter
+        | ProviderKind::OpenAi
+        | ProviderKind::Anthropic
+        | ProviderKind::Gemini => {
             format!("{base}/models")
         }
     };
@@ -287,7 +300,11 @@ The \"code\" field must contain the complete updated CircuitForge TSX starting w
 Never set cplVerified=\"true\" on newly inserted parts."
 }
 
-fn extract_proposal_from_text(raw: &str, provider: ProviderKind, model: String) -> Result<AiProposal, AiError> {
+fn extract_proposal_from_text(
+    raw: &str,
+    provider: ProviderKind,
+    model: String,
+) -> Result<AiProposal, AiError> {
     let trimmed = raw.trim();
     let candidate = if let Some(start) = trimmed.find("```json") {
         let rest = &trimmed[start + 7..];
@@ -392,8 +409,8 @@ pub fn propose_circuit_diff(
         .iter()
         .map(|(k, v)| (*k, v.as_str()))
         .collect();
-    let payload_str = serde_json::to_string(&payload)
-        .map_err(|e| AiError::InvalidResponse(e.to_string()))?;
+    let payload_str =
+        serde_json::to_string(&payload).map_err(|e| AiError::InvalidResponse(e.to_string()))?;
 
     let (status, body) = send_pinned_request(
         "POST",
@@ -426,7 +443,9 @@ pub fn propose_circuit_diff(
         ProviderKind::OpenRouter | ProviderKind::OpenAi | ProviderKind::Ollama => val
             .pointer("/choices/0/message/content")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| AiError::InvalidResponse("Missing /choices/0/message/content".to_string()))?,
+            .ok_or_else(|| {
+                AiError::InvalidResponse("Missing /choices/0/message/content".to_string())
+            })?,
     };
 
     extract_proposal_from_text(text, provider, model_name)

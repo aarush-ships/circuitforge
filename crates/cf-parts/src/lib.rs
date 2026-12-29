@@ -310,8 +310,7 @@ pub fn parse_resistance(raw: &str) -> Option<f64> {
         let mut chars = rest.char_indices();
         let (_, ch) = chars.next()?;
         let after = chars.next().map(|(i, _)| i).unwrap_or(rest.len());
-        (&rest[..after], &rest[after..])
-            .pipe_check_char(ch)
+        (&rest[..after], &rest[after..]).pipe_check_char(ch)
     };
 
     let mult = match mult_s {
@@ -391,7 +390,10 @@ fn detect_component_class(refs: &[String], category: &str, value: &str, pkg: &st
         return "R";
     }
     if let Some(first) = refs.first() {
-        let prefix: String = first.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+        let prefix: String = first
+            .chars()
+            .take_while(|c| c.is_ascii_alphabetic())
+            .collect();
         if prefix.eq_ignore_ascii_case("R") {
             return "R";
         }
@@ -433,7 +435,10 @@ pub fn find_basic_swap<'a>(
     let target_pkg = normalize_package(pkg);
     catalog
         .iter()
-        .filter(|p| (p.feeder_type == "Basic" || p.feeder_type == "Preferred") && p.jlc_smt_stock > SWAP_MIN_STOCK)
+        .filter(|p| {
+            (p.feeder_type == "Basic" || p.feeder_type == "Preferred")
+                && p.jlc_smt_stock > SWAP_MIN_STOCK
+        })
         .filter(|p| normalize_package(p.package) == target_pkg)
         .filter(|p| detect_component_class(&[], p.category, p.value, p.package) == cls)
         .filter(|p| values_equal(cls, value, p.value))
@@ -472,7 +477,9 @@ pub fn lint_bom_with_catalog(items: &[BomInputItem], catalog: &[JlcPart]) -> Lin
     }
 
     let has_top = active.iter().any(|it| it.side.eq_ignore_ascii_case("top"));
-    let has_bottom = active.iter().any(|it| it.side.eq_ignore_ascii_case("bottom"));
+    let has_bottom = active
+        .iter()
+        .any(|it| it.side.eq_ignore_ascii_case("bottom"));
     if has_top && has_bottom {
         economic_eligible = false;
         let bottom_refs: Vec<String> = active
@@ -486,7 +493,9 @@ pub fn lint_bom_with_catalog(items: &[BomInputItem], catalog: &[JlcPart]) -> Lin
             severity: "ERROR".to_string(),
             refs: bottom_refs,
             lcsc: String::new(),
-            message: "Double-sided SMD placement detected (top + bottom) — disqualifies Economic PCBA".to_string(),
+            message:
+                "Double-sided SMD placement detected (top + bottom) — disqualifies Economic PCBA"
+                    .to_string(),
             cost_impact: STANDARD_SETUP_FEE - ECONOMIC_SETUP_FEE,
             swap_lcsc: None,
         });

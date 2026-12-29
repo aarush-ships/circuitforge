@@ -88,7 +88,10 @@ fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(body)) {
+    if let Err(e) = stream
+        .write_all(header.as_bytes())
+        .and_then(|()| stream.write_all(body))
+    {
         if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
             eprintln!("cf-server write error: {e}");
         }
@@ -146,7 +149,11 @@ fn read_http_request(stream: &mut TcpStream) -> Result<ParsedRequest, (u16, &'st
         if n == 0 {
             break;
         }
-        if buf.len().checked_add(n).is_none_or(|len| len > MAX_REQUEST_BYTES) {
+        if buf
+            .len()
+            .checked_add(n)
+            .is_none_or(|len| len > MAX_REQUEST_BYTES)
+        {
             return Err((413, "Request exceeds 2 MB limit"));
         }
         buf.extend_from_slice(&chunk[..n]);
@@ -158,9 +165,7 @@ fn read_http_request(stream: &mut TcpStream) -> Result<ParsedRequest, (u16, &'st
                 }
                 let head_str = std::str::from_utf8(&buf[..pos])
                     .map_err(|_| (400, "Headers must be valid UTF-8"))?;
-                let end = pos
-                    .checked_add(4)
-                    .ok_or((400, "Header offset overflow"))?;
+                let end = pos.checked_add(4).ok_or((400, "Header offset overflow"))?;
                 content_len = parse_strict_content_length(head_str)?;
                 total_expected = end
                     .checked_add(content_len)
@@ -184,8 +189,8 @@ fn read_http_request(stream: &mut TcpStream) -> Result<ParsedRequest, (u16, &'st
         return Err((400, "Incomplete HTTP request body"));
     }
 
-    let head_str = std::str::from_utf8(&buf[..end - 4])
-        .map_err(|_| (400, "Headers must be valid UTF-8"))?;
+    let head_str =
+        std::str::from_utf8(&buf[..end - 4]).map_err(|_| (400, "Headers must be valid UTF-8"))?;
     let mut lines = head_str.lines();
     let req_line = lines.next().ok_or((400, "Missing request line"))?;
     let mut parts = req_line.split_whitespace();
@@ -263,7 +268,12 @@ fn status_line(code: u16) -> &'static str {
 
 fn send_json_error(stream: &mut TcpStream, code: u16, msg: &str) {
     let body = serde_json::json!({ "ok": false, "error": msg }).to_string();
-    write_response(stream, status_line(code), "application/json", body.as_bytes());
+    write_response(
+        stream,
+        status_line(code),
+        "application/json",
+        body.as_bytes(),
+    );
 }
 
 fn send_api(stream: &mut TcpStream, resp: &ApiResponse) {
@@ -376,7 +386,11 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             }
             match serde_json::from_str::<CodeRequest>(&req.body) {
                 Ok(payload) => send_api(&mut stream, &cf_api::compile(&payload.code)),
-                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+                Err(_) => send_json_error(
+                    &mut stream,
+                    400,
+                    "Invalid JSON payload; expected {\"code\": string}",
+                ),
             }
         }
         ("POST", "/api/export-jlc") => {
@@ -385,7 +399,11 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             }
             match serde_json::from_str::<CodeRequest>(&req.body) {
                 Ok(payload) => send_api(&mut stream, &cf_api::export_jlc(&payload.code)),
-                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+                Err(_) => send_json_error(
+                    &mut stream,
+                    400,
+                    "Invalid JSON payload; expected {\"code\": string}",
+                ),
             }
         }
         ("POST", "/api/export-jlc-zip") => {
@@ -399,15 +417,25 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                             "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Disposition: attachment; filename=\"{filename}\"\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
                             bytes.len()
                         );
-                        if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(&bytes)) {
-                            if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
+                        if let Err(e) = stream
+                            .write_all(header.as_bytes())
+                            .and_then(|()| stream.write_all(&bytes))
+                        {
+                            if !matches!(
+                                e.kind(),
+                                ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+                            ) {
                                 eprintln!("cf-server write zip error: {e}");
                             }
                         }
                     }
                     Err(resp) => send_api(&mut stream, &resp),
                 },
-                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+                Err(_) => send_json_error(
+                    &mut stream,
+                    400,
+                    "Invalid JSON payload; expected {\"code\": string}",
+                ),
             }
         }
         ("POST", "/api/export-step") => {
@@ -421,15 +449,25 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                             "HTTP/1.1 200 OK\r\nContent-Type: application/step; charset=utf-8\r\nContent-Disposition: attachment; filename=\"{filename}\"\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP_HEADER}\r\nConnection: close\r\n\r\n",
                             step.len()
                         );
-                        if let Err(e) = stream.write_all(header.as_bytes()).and_then(|()| stream.write_all(step.as_bytes())) {
-                            if !matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) {
+                        if let Err(e) = stream
+                            .write_all(header.as_bytes())
+                            .and_then(|()| stream.write_all(step.as_bytes()))
+                        {
+                            if !matches!(
+                                e.kind(),
+                                ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+                            ) {
                                 eprintln!("cf-server write step error: {e}");
                             }
                         }
                     }
                     Err(resp) => send_api(&mut stream, &resp),
                 },
-                Err(_) => send_json_error(&mut stream, 400, "Invalid JSON payload; expected {\"code\": string}"),
+                Err(_) => send_json_error(
+                    &mut stream,
+                    400,
+                    "Invalid JSON payload; expected {\"code\": string}",
+                ),
             }
         }
         ("POST", "/api/ai/verify-key") => {
@@ -439,14 +477,19 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             let payload = match serde_json::from_str::<VerifyKeyRequest>(&req.body) {
                 Ok(p) => p,
                 Err(_) => {
-                    return send_json_error(&mut stream, 400, "Invalid JSON payload for verify-key");
+                    return send_json_error(
+                        &mut stream,
+                        400,
+                        "Invalid JSON payload for verify-key",
+                    );
                 }
             };
             let key = Zeroizing::new(payload.api_key);
-            let normalized_url = match validate_byok_base_url(&payload.base_url, payload.allow_local_ollama) {
-                Ok(u) => u,
-                Err(e) => return send_json_error(&mut stream, 400, &e.0),
-            };
+            let normalized_url =
+                match validate_byok_base_url(&payload.base_url, payload.allow_local_ollama) {
+                    Ok(u) => u,
+                    Err(e) => return send_json_error(&mut stream, 400, &e.0),
+                };
             match cf_ai::verify_provider_key(&normalized_url, &key, payload.allow_local_ollama) {
                 Ok(provider) => {
                     let fp = if key.trim().is_empty() {
@@ -470,7 +513,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                                 "storage": "session-memory-only"
                             })
                             .to_string();
-                            write_response(&mut stream, "200 OK", "application/json", body.as_bytes());
+                            write_response(
+                                &mut stream,
+                                "200 OK",
+                                "application/json",
+                                body.as_bytes(),
+                            );
                         }
                         Err(_) => send_json_error(&mut stream, 500, "Session lock poisoned"),
                     }
@@ -482,7 +530,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                         "error": err.to_string()
                     })
                     .to_string();
-                    write_response(&mut stream, "400 Bad Request", "application/json", body.as_bytes());
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        body.as_bytes(),
+                    );
                 }
             }
         }
@@ -510,7 +563,11 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
             let payload = match serde_json::from_str::<ProposeDiffRequest>(&req.body) {
                 Ok(p) => p,
                 Err(_) => {
-                    return send_json_error(&mut stream, 400, "Invalid JSON payload for propose-diff");
+                    return send_json_error(
+                        &mut stream,
+                        400,
+                        "Invalid JSON payload for propose-diff",
+                    );
                 }
             };
             let (base_url, api_key, allow_local_ollama, fp) = {
@@ -527,9 +584,18 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
                     )
                 } else if payload.allow_local_ollama.unwrap_or(false) {
                     let Some(u) = payload.base_url.clone() else {
-                        return send_json_error(&mut stream, 400, "No AI key configured in this session");
+                        return send_json_error(
+                            &mut stream,
+                            400,
+                            "No AI key configured in this session",
+                        );
                     };
-                    (u, Zeroizing::new(String::new()), true, "local-ollama".to_string())
+                    (
+                        u,
+                        Zeroizing::new(String::new()),
+                        true,
+                        "local-ollama".to_string(),
+                    )
                 } else {
                     return send_json_error(
                         &mut stream,
@@ -574,7 +640,9 @@ fn parse_port_env() -> Result<u16, String> {
         Ok(raw) => {
             let trimmed = raw.trim();
             if trimmed.is_empty() || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
-                return Err(format!("Invalid CF_PORT `{trimmed}` (must be integer 1..=65535)"));
+                return Err(format!(
+                    "Invalid CF_PORT `{trimmed}` (must be integer 1..=65535)"
+                ));
             }
             let port = trimmed
                 .parse::<u16>()

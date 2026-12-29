@@ -44,8 +44,12 @@ fn spawn_server() -> TestServer {
 
 fn raw_http(port: u16, req: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
-    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
-    stream.set_write_timeout(Some(Duration::from_secs(3))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    stream
+        .set_write_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
     stream.write_all(req.as_bytes()).expect("write request");
     let mut out = Vec::new();
     let _ = stream.read_to_end(&mut out);
@@ -68,13 +72,28 @@ fn health_omits_key_fingerprint_and_csp_is_strict() {
     let srv = spawn_server();
     let resp = raw_http(
         srv.port,
-        &format!("GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n", srv.port),
+        &format!(
+            "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            srv.port
+        ),
     );
     assert!(resp.starts_with("HTTP/1.1 200 OK"), "resp={resp}");
-    assert!(!resp.contains("keyFingerprint"), "health must omit keyFingerprint: {resp}");
-    assert!(!resp.contains("vscode-webview:"), "CSP must not allow arbitrary vscode-webview: {resp}");
-    assert!(!resp.contains("'unsafe-inline'"), "CSP must drop unsafe-inline: {resp}");
-    assert!(resp.contains("frame-ancestors 'self'"), "CSP must restrict frame-ancestors: {resp}");
+    assert!(
+        !resp.contains("keyFingerprint"),
+        "health must omit keyFingerprint: {resp}"
+    );
+    assert!(
+        !resp.contains("vscode-webview:"),
+        "CSP must not allow arbitrary vscode-webview: {resp}"
+    );
+    assert!(
+        !resp.contains("'unsafe-inline'"),
+        "CSP must drop unsafe-inline: {resp}"
+    );
+    assert!(
+        resp.contains("frame-ancestors 'self'"),
+        "CSP must restrict frame-ancestors: {resp}"
+    );
 }
 
 #[test]
@@ -84,7 +103,10 @@ fn rejects_dns_rebinding_host_and_cross_origin_mutating_request() {
         srv.port,
         "GET /api/health HTTP/1.1\r\nHost: evil.attacker.example\r\nConnection: close\r\n\r\n",
     );
-    assert!(bad_host.starts_with("HTTP/1.1 403"), "bad host must 403: {bad_host}");
+    assert!(
+        bad_host.starts_with("HTTP/1.1 403"),
+        "bad host must 403: {bad_host}"
+    );
 
     let token = fetch_csrf(srv.port);
     let bad_origin = raw_http(
@@ -94,7 +116,10 @@ fn rejects_dns_rebinding_host_and_cross_origin_mutating_request() {
             srv.port
         ),
     );
-    assert!(bad_origin.starts_with("HTTP/1.1 403"), "bad origin must 403: {bad_origin}");
+    assert!(
+        bad_origin.starts_with("HTTP/1.1 403"),
+        "bad origin must 403: {bad_origin}"
+    );
 }
 
 #[test]
@@ -107,7 +132,10 @@ fn rejects_transfer_encoding_and_bad_or_duplicate_content_length() {
             srv.port
         ),
     );
-    assert!(te.starts_with("HTTP/1.1 400") || te.starts_with("HTTP/1.1 501"), "TE must fail: {te}");
+    assert!(
+        te.starts_with("HTTP/1.1 400") || te.starts_with("HTTP/1.1 501"),
+        "TE must fail: {te}"
+    );
 
     let dup_cl = raw_http(
         srv.port,
@@ -116,7 +144,10 @@ fn rejects_transfer_encoding_and_bad_or_duplicate_content_length() {
             srv.port
         ),
     );
-    assert!(dup_cl.starts_with("HTTP/1.1 400"), "duplicate CL must 400: {dup_cl}");
+    assert!(
+        dup_cl.starts_with("HTTP/1.1 400"),
+        "duplicate CL must 400: {dup_cl}"
+    );
 
     let alpha_cl = raw_http(
         srv.port,
@@ -125,7 +156,10 @@ fn rejects_transfer_encoding_and_bad_or_duplicate_content_length() {
             srv.port
         ),
     );
-    assert!(alpha_cl.starts_with("HTTP/1.1 400"), "non-numeric CL must 400: {alpha_cl}");
+    assert!(
+        alpha_cl.starts_with("HTTP/1.1 400"),
+        "non-numeric CL must 400: {alpha_cl}"
+    );
 
     let huge_cl = raw_http(
         srv.port,
@@ -134,7 +168,10 @@ fn rejects_transfer_encoding_and_bad_or_duplicate_content_length() {
             srv.port
         ),
     );
-    assert!(huge_cl.starts_with("HTTP/1.1 400") || huge_cl.starts_with("HTTP/1.1 413"), "huge CL must fail: {huge_cl}");
+    assert!(
+        huge_cl.starts_with("HTTP/1.1 400") || huge_cl.starts_with("HTTP/1.1 413"),
+        "huge CL must fail: {huge_cl}"
+    );
 }
 
 #[test]
@@ -151,7 +188,10 @@ fn parses_valid_json_with_serde_and_rejects_malformed_json() {
             srv.port, srv.port, body.len()
         ),
     );
-    assert!(ok_req.starts_with("HTTP/1.1 422"), "parse error should return 422: {ok_req}");
+    assert!(
+        ok_req.starts_with("HTTP/1.1 422"),
+        "parse error should return 422: {ok_req}"
+    );
 
     let bad_json = raw_http(
         srv.port,
@@ -160,7 +200,10 @@ fn parses_valid_json_with_serde_and_rejects_malformed_json() {
             srv.port, srv.port, bad_json_body.len()
         ),
     );
-    assert!(bad_json.starts_with("HTTP/1.1 400"), "malformed json must return 400: {bad_json}");
+    assert!(
+        bad_json.starts_with("HTTP/1.1 400"),
+        "malformed json must return 400: {bad_json}"
+    );
 
     // CSRF with invalid token
     let bad_csrf = raw_http(
@@ -170,7 +213,10 @@ fn parses_valid_json_with_serde_and_rejects_malformed_json() {
             srv.port, body.len()
         ),
     );
-    assert!(bad_csrf.starts_with("HTTP/1.1 403"), "bad csrf must 403: {bad_csrf}");
+    assert!(
+        bad_csrf.starts_with("HTTP/1.1 403"),
+        "bad csrf must 403: {bad_csrf}"
+    );
 }
 
 #[test]
@@ -184,7 +230,9 @@ fn export_zip_and_step_endpoints_return_real_artifacts() {
 
     // Verify ZIP magic bytes
     let mut stream = TcpStream::connect(("127.0.0.1", srv.port)).expect("connect");
-    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     let req = format!(
         "POST /api/export-jlc-zip HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://127.0.0.1:{}\r\nX-CF-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         srv.port, srv.port, body.len()
@@ -197,7 +245,10 @@ fn export_zip_and_step_endpoints_return_real_artifacts() {
     let zip_body = &zip_resp[sep + 4..];
     assert!(head.starts_with("HTTP/1.1 200 OK"), "head={head}");
     assert!(head.contains("application/zip"), "head={head}");
-    assert!(zip_body.starts_with(b"PK\x03\x04"), "expected real ZIP magic bytes");
+    assert!(
+        zip_body.starts_with(b"PK\x03\x04"),
+        "expected real ZIP magic bytes"
+    );
 
     // Verify STEP ISO-10303-21 output
     let step_resp = raw_http(
@@ -208,6 +259,12 @@ fn export_zip_and_step_endpoints_return_real_artifacts() {
         ),
     );
     assert!(step_resp.starts_with("HTTP/1.1 200 OK"), "step={step_resp}");
-    assert!(step_resp.contains("ISO-10303-21;"), "step missing ISO-10303-21 header");
-    assert!(step_resp.contains("MANIFOLD_SOLID_BREP"), "step missing B-Rep solid");
+    assert!(
+        step_resp.contains("ISO-10303-21;"),
+        "step missing ISO-10303-21 header"
+    );
+    assert!(
+        step_resp.contains("MANIFOLD_SOLID_BREP"),
+        "step missing B-Rep solid"
+    );
 }

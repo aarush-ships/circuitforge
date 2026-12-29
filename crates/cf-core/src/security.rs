@@ -37,7 +37,10 @@ pub fn is_blocked_ip(ip: IpAddr, allow_loopback: bool) -> bool {
             }
             // Deprecated IPv4-compatible IPv6 (::a.b.c.d), excluding :: and ::1.
             let segs = v6.segments();
-            if segs[..6] == [0, 0, 0, 0, 0, 0] && v6 != Ipv6Addr::UNSPECIFIED && v6 != Ipv6Addr::LOCALHOST {
+            if segs[..6] == [0, 0, 0, 0, 0, 0]
+                && v6 != Ipv6Addr::UNSPECIFIED
+                && v6 != Ipv6Addr::LOCALHOST
+            {
                 let compat = Ipv4Addr::new(
                     (segs[6] >> 8) as u8,
                     (segs[6] & 0xff) as u8,
@@ -191,8 +194,8 @@ pub fn validate_byok_base_url(
         ));
     }
 
-    let parsed = Url::parse(trimmed)
-        .map_err(|e| SecurityError(format!("Invalid URL syntax: {e}")))?;
+    let parsed =
+        Url::parse(trimmed).map_err(|e| SecurityError(format!("Invalid URL syntax: {e}")))?;
 
     let scheme = parsed.scheme();
     if scheme != "https" && scheme != "http" {
@@ -353,10 +356,12 @@ pub fn validate_redirect_target(
 }
 
 /// Derive a safe OS keyring account name strictly from a validated allowlisted BYOK host.
-pub fn byok_keyring_account(base_url: &str, allow_local_ollama: bool) -> Result<String, SecurityError> {
+pub fn byok_keyring_account(
+    base_url: &str,
+    allow_local_ollama: bool,
+) -> Result<String, SecurityError> {
     let normalized = validate_byok_base_url(base_url, allow_local_ollama)?;
-    let parsed = Url::parse(&normalized)
-        .map_err(|e| SecurityError(format!("Invalid URL: {e}")))?;
+    let parsed = Url::parse(&normalized).map_err(|e| SecurityError(format!("Invalid URL: {e}")))?;
     match parsed.host() {
         Some(Host::Domain(d)) => {
             let host = d.to_ascii_lowercase();
@@ -387,7 +392,11 @@ pub fn byok_keyring_account(base_url: &str, allow_local_ollama: bool) -> Result<
 
 fn is_windows_reserved_name(segment: &str) -> bool {
     let trimmed = segment.trim_end_matches([' ', '.']);
-    let stem = trimmed.split('.').next().unwrap_or(trimmed).to_ascii_uppercase();
+    let stem = trimmed
+        .split('.')
+        .next()
+        .unwrap_or(trimmed)
+        .to_ascii_uppercase();
     matches!(
         stem.as_str(),
         "CON"

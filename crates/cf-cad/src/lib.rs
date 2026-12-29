@@ -43,8 +43,22 @@ pub fn export_step(doc: &CircuitDoc) -> Result<String, String> {
         solids.push(make_box(ox, oy, base_z, outer_w, outer_d, w));
         // 4 perimeter side walls
         solids.push(make_box(ox, oy, base_z + w, outer_w, w, wall_h));
-        solids.push(make_box(ox, oy + outer_d - w, base_z + w, outer_w, w, wall_h));
-        solids.push(make_box(ox, oy + w, base_z + w, w, outer_d - 2.0 * w, wall_h));
+        solids.push(make_box(
+            ox,
+            oy + outer_d - w,
+            base_z + w,
+            outer_w,
+            w,
+            wall_h,
+        ));
+        solids.push(make_box(
+            ox,
+            oy + w,
+            base_z + w,
+            w,
+            outer_d - 2.0 * w,
+            wall_h,
+        ));
         solids.push(make_box(
             ox + outer_w - w,
             oy + w,

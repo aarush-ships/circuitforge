@@ -109,35 +109,154 @@ pub fn footprint_pads(comp: &ComponentSpec) -> Vec<PadDef> {
     let pkg = cf_parts::normalize_package(&comp.package);
     match pkg.as_str() {
         "0201" => vec![
-            PadDef { rel_x: -0.28, rel_y: 0.0, w: 0.30, h: 0.32, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.28, rel_y: 0.0, w: 0.30, h: 0.32, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -0.28,
+                rel_y: 0.0,
+                w: 0.30,
+                h: 0.32,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.28,
+                rel_y: 0.0,
+                w: 0.30,
+                h: 0.32,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "0402" => vec![
-            PadDef { rel_x: -0.48, rel_y: 0.0, w: 0.56, h: 0.62, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.48, rel_y: 0.0, w: 0.56, h: 0.62, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -0.48,
+                rel_y: 0.0,
+                w: 0.56,
+                h: 0.62,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.48,
+                rel_y: 0.0,
+                w: 0.56,
+                h: 0.62,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "0603" => vec![
-            PadDef { rel_x: -0.80, rel_y: 0.0, w: 0.90, h: 0.95, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.80, rel_y: 0.0, w: 0.90, h: 0.95, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -0.80,
+                rel_y: 0.0,
+                w: 0.90,
+                h: 0.95,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.80,
+                rel_y: 0.0,
+                w: 0.90,
+                h: 0.95,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "0805" => vec![
-            PadDef { rel_x: -1.02, rel_y: 0.0, w: 1.00, h: 1.35, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 1.02, rel_y: 0.0, w: 1.00, h: 1.35, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -1.02,
+                rel_y: 0.0,
+                w: 1.00,
+                h: 1.35,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 1.02,
+                rel_y: 0.0,
+                w: 1.00,
+                h: 1.35,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "1206" => vec![
-            PadDef { rel_x: -1.55, rel_y: 0.0, w: 1.15, h: 1.75, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 1.55, rel_y: 0.0, w: 1.15, h: 1.75, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -1.55,
+                rel_y: 0.0,
+                w: 1.15,
+                h: 1.75,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 1.55,
+                rel_y: 0.0,
+                w: 1.15,
+                h: 1.75,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "SOT-23" => vec![
-            PadDef { rel_x: -0.95, rel_y: -1.00, w: 0.60, h: 0.80, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.95, rel_y: -1.00, w: 0.60, h: 0.80, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.0, rel_y: 1.00, w: 0.60, h: 0.80, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -0.95,
+                rel_y: -1.00,
+                w: 0.60,
+                h: 0.80,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.95,
+                rel_y: -1.00,
+                w: 0.60,
+                h: 0.80,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.0,
+                rel_y: 1.00,
+                w: 0.60,
+                h: 0.80,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         "SOT-223" => vec![
-            PadDef { rel_x: -2.30, rel_y: -3.15, w: 1.00, h: 1.50, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.0, rel_y: -3.15, w: 1.00, h: 1.50, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 2.30, rel_y: -3.15, w: 1.00, h: 1.50, is_tht: false, drill_mm: 0.0 },
-            PadDef { rel_x: 0.0, rel_y: 3.15, w: 3.20, h: 1.80, is_tht: false, drill_mm: 0.0 },
+            PadDef {
+                rel_x: -2.30,
+                rel_y: -3.15,
+                w: 1.00,
+                h: 1.50,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.0,
+                rel_y: -3.15,
+                w: 1.00,
+                h: 1.50,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 2.30,
+                rel_y: -3.15,
+                w: 1.00,
+                h: 1.50,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
+            PadDef {
+                rel_x: 0.0,
+                rel_y: 3.15,
+                w: 3.20,
+                h: 1.80,
+                is_tht: false,
+                drill_mm: 0.0,
+            },
         ],
         _ if comp.kind == "Header" => {
             let n = (comp.width_mm / 2.54).round().clamp(1.0, 40.0) as usize;
@@ -183,16 +302,44 @@ pub fn footprint_pads(comp: &ComponentSpec) -> Vec<PadDef> {
             let mut pads = Vec::new();
             for i in 0..10 {
                 let y = -7.0 + i as f64 * 1.27;
-                pads.push(PadDef { rel_x: -8.75, rel_y: y, w: 1.5, h: 0.8, is_tht: false, drill_mm: 0.0 });
-                pads.push(PadDef { rel_x: 8.75, rel_y: y, w: 1.5, h: 0.8, is_tht: false, drill_mm: 0.0 });
+                pads.push(PadDef {
+                    rel_x: -8.75,
+                    rel_y: y,
+                    w: 1.5,
+                    h: 0.8,
+                    is_tht: false,
+                    drill_mm: 0.0,
+                });
+                pads.push(PadDef {
+                    rel_x: 8.75,
+                    rel_y: y,
+                    w: 1.5,
+                    h: 0.8,
+                    is_tht: false,
+                    drill_mm: 0.0,
+                });
             }
             pads
         }
         _ => {
             let hw = (comp.width_mm / 2.0 - 0.5).max(0.4);
             vec![
-                PadDef { rel_x: -hw, rel_y: 0.0, w: 0.8, h: (comp.depth_mm * 0.6).max(0.5), is_tht: false, drill_mm: 0.0 },
-                PadDef { rel_x: hw, rel_y: 0.0, w: 0.8, h: (comp.depth_mm * 0.6).max(0.5), is_tht: false, drill_mm: 0.0 },
+                PadDef {
+                    rel_x: -hw,
+                    rel_y: 0.0,
+                    w: 0.8,
+                    h: (comp.depth_mm * 0.6).max(0.5),
+                    is_tht: false,
+                    drill_mm: 0.0,
+                },
+                PadDef {
+                    rel_x: hw,
+                    rel_y: 0.0,
+                    w: 0.8,
+                    h: (comp.depth_mm * 0.6).max(0.5),
+                    is_tht: false,
+                    drill_mm: 0.0,
+                },
             ]
         }
     }
@@ -252,7 +399,9 @@ fn normalize_component_layer(raw: &str, lineno: usize) -> Result<String, ParseEr
         "bottom" | "bot" | "back" | "b.cu" => Ok("bottom".to_string()),
         other => Err(ParseError {
             line: lineno,
-            message: format!("Invalid component layer `{other}` (use top/front/F.Cu or bottom/bot/back/B.Cu)"),
+            message: format!(
+                "Invalid component layer `{other}` (use top/front/F.Cu or bottom/bot/back/B.Cu)"
+            ),
         }),
     }
 }
@@ -393,19 +542,25 @@ impl<'a> Lexer<'a> {
         self.bump(); // consume opening quote
         let mut out = String::new();
         while self.pos < self.bytes.len() {
-            let ch = self.src[self.pos..].chars().next().ok_or_else(|| ParseError {
-                line: self.line,
-                message: "Unexpected EOF inside string".to_string(),
-            })?;
+            let ch = self.src[self.pos..]
+                .chars()
+                .next()
+                .ok_or_else(|| ParseError {
+                    line: self.line,
+                    message: "Unexpected EOF inside string".to_string(),
+                })?;
             self.pos += ch.len_utf8();
             if ch == '\n' {
                 self.line += 1;
             }
             if ch == '\\' {
-                let esc = self.src[self.pos..].chars().next().ok_or_else(|| ParseError {
-                    line: self.line,
-                    message: "Unterminated escape sequence".to_string(),
-                })?;
+                let esc = self.src[self.pos..]
+                    .chars()
+                    .next()
+                    .ok_or_else(|| ParseError {
+                        line: self.line,
+                        message: "Unterminated escape sequence".to_string(),
+                    })?;
                 self.pos += esc.len_utf8();
                 match esc {
                     'n' => out.push('\n'),
@@ -525,7 +680,9 @@ impl<'a> Lexer<'a> {
                     if self.peek() != Some(b'=') {
                         return Err(ParseError {
                             line: key_line,
-                            message: format!("Attribute `{key}` on `<{name}>` requires `=` and a value"),
+                            message: format!(
+                                "Attribute `{key}` on `<{name}>` requires `=` and a value"
+                            ),
                         });
                     }
                     self.bump();
@@ -537,7 +694,9 @@ impl<'a> Lexer<'a> {
                         _ => {
                             return Err(ParseError {
                                 line: key_line,
-                                message: format!("Attribute `{key}` on `<{name}>` must use quotes or `{{...}}`"),
+                                message: format!(
+                                    "Attribute `{key}` on `<{name}>` must use quotes or `{{...}}`"
+                                ),
                             });
                         }
                     };
@@ -631,7 +790,10 @@ fn parse_size_pair(raw: &str, lineno: usize) -> Result<(f64, f64), ParseError> {
     if parts.len() != 2 {
         return Err(ParseError {
             line: lineno,
-            message: format!("Board size requires exactly 2 elements [width, height], got {}", parts.len()),
+            message: format!(
+                "Board size requires exactly 2 elements [width, height], got {}",
+                parts.len()
+            ),
         });
     }
     let w = parse_finite_f64(parts[0], "size[0]", lineno)?;
@@ -712,7 +874,10 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
                 Some(open) => {
                     return Err(ParseError {
                         line: tag.line,
-                        message: format!("Mismatched closing tag `</{}>` (expected `</{open}>`)", tag.name),
+                        message: format!(
+                            "Mismatched closing tag `</{}>` (expected `</{open}>`)",
+                            tag.name
+                        ),
                     });
                 }
                 None => {
@@ -780,7 +945,8 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
                 check_allowed_attrs(&tag, &["enabled", "wall", "clearance", "height", "style"])?;
                 enclosure.enabled = parse_bool_attr(&tag.attrs, "enabled", true, tag.line)?;
                 let wall = parse_f64_attr(&tag.attrs, "wall", enclosure.wall_mm, tag.line)?;
-                let clearance = parse_f64_attr(&tag.attrs, "clearance", enclosure.clearance_mm, tag.line)?;
+                let clearance =
+                    parse_f64_attr(&tag.attrs, "clearance", enclosure.clearance_mm, tag.line)?;
                 let height = parse_f64_attr(&tag.attrs, "height", enclosure.height_mm, tag.line)?;
                 if wall <= 0.0 {
                     return Err(ParseError {
@@ -791,7 +957,9 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
                 if clearance < 0.0 {
                     return Err(ParseError {
                         line: tag.line,
-                        message: format!("Enclosure clearance cannot be negative (got {clearance})"),
+                        message: format!(
+                            "Enclosure clearance cannot be negative (got {clearance})"
+                        ),
                     });
                 }
                 if height <= 0.0 {
@@ -809,7 +977,11 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
             }
             "Trace" => {
                 check_allowed_attrs(&tag, &["net", "x1", "y1", "x2", "y2", "width", "layer"])?;
-                let net = tag.attrs.get("net").cloned().unwrap_or_else(|| "NET".to_string());
+                let net = tag
+                    .attrs
+                    .get("net")
+                    .cloned()
+                    .unwrap_or_else(|| "NET".to_string());
                 let x1 = parse_f64_attr(&tag.attrs, "x1", 0.0, tag.line)?;
                 let y1 = parse_f64_attr(&tag.attrs, "y1", 0.0, tag.line)?;
                 let x2 = parse_f64_attr(&tag.attrs, "x2", 0.0, tag.line)?;
@@ -835,7 +1007,11 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
             }
             "Via" => {
                 check_allowed_attrs(&tag, &["net", "x", "y", "drill", "pad"])?;
-                let net = tag.attrs.get("net").cloned().unwrap_or_else(|| "GND".to_string());
+                let net = tag
+                    .attrs
+                    .get("net")
+                    .cloned()
+                    .unwrap_or_else(|| "GND".to_string());
                 let x_mm = parse_f64_attr(&tag.attrs, "x", 0.0, tag.line)?;
                 let y_mm = parse_f64_attr(&tag.attrs, "y", 0.0, tag.line)?;
                 let drill_mm = parse_f64_attr(&tag.attrs, "drill", 0.3, tag.line)?;
@@ -914,7 +1090,9 @@ pub fn parse_circuit_tsx(source: &str) -> Result<CircuitDoc, ParseError> {
                 if id.trim().is_empty() || id.contains(',') {
                     return Err(ParseError {
                         line: tag.line,
-                        message: format!("Invalid component id `{id}` (cannot be empty or contain commas)"),
+                        message: format!(
+                            "Invalid component id `{id}` (cannot be empty or contain commas)"
+                        ),
                     });
                 }
                 let part = tag

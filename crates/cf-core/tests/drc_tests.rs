@@ -24,7 +24,10 @@ fn detects_rotated_aabb_out_of_bounds_and_via_bounds_and_edge_clearance() {
 "#;
     let rep90 = run_drc(&parse_circuit_tsx(tsx_90).unwrap());
     let codes90: Vec<&str> = rep90.issues.iter().map(|i| i.code.as_str()).collect();
-    assert!(!codes90.contains(&"DRC-OUT-OF-BOUNDS"), "90 deg rotated part fits inside board: {codes90:?}");
+    assert!(
+        !codes90.contains(&"DRC-OUT-OF-BOUNDS"),
+        "90 deg rotated part fits inside board: {codes90:?}"
+    );
 }
 
 #[test]
@@ -43,13 +46,37 @@ fn detects_copper_short_clearance_overlap_floating_net_bad_lcsc_and_cavity_heigh
 "#;
     let rep = run_drc(&parse_circuit_tsx(tsx).unwrap());
     let codes: Vec<&str> = rep.issues.iter().map(|i| i.code.as_str()).collect();
-    assert!(codes.contains(&"DRC-SHORT"), "Crossing nets A/B must short: {codes:?}");
-    assert!(codes.contains(&"JLC-CLEARANCE"), "Close nets C/D must warn/error clearance: {codes:?}");
-    assert!(codes.contains(&"DRC-OVERLAP"), "R1 & R3 overlap on top layer: {codes:?}");
-    assert!(codes.contains(&"DRC-FLOATING-NET"), "NET_FLOAT appears only once: {codes:?}");
-    assert!(codes.contains(&"JLC-LCSC-MISSING"), "Invalid LCSC Cabc / C must fail: {codes:?}");
-    assert!(codes.contains(&"E002"), "Double-sided SMD must trigger jlc-lint E002: {codes:?}");
+    assert!(
+        codes.contains(&"DRC-SHORT"),
+        "Crossing nets A/B must short: {codes:?}"
+    );
+    assert!(
+        codes.contains(&"JLC-CLEARANCE"),
+        "Close nets C/D must warn/error clearance: {codes:?}"
+    );
+    assert!(
+        codes.contains(&"DRC-OVERLAP"),
+        "R1 & R3 overlap on top layer: {codes:?}"
+    );
+    assert!(
+        codes.contains(&"DRC-FLOATING-NET"),
+        "NET_FLOAT appears only once: {codes:?}"
+    );
+    assert!(
+        codes.contains(&"JLC-LCSC-MISSING"),
+        "Invalid LCSC Cabc / C must fail: {codes:?}"
+    );
+    assert!(
+        codes.contains(&"E002"),
+        "Double-sided SMD must trigger jlc-lint E002: {codes:?}"
+    );
     // Inner cavity: height 10 - 2*2 wall = 6mm, needed board(1.6) + top(4.0) + bottom(4.0) = 9.6mm
-    assert!(codes.contains(&"CAD-ENC-HEIGHT"), "Top + bottom cavity must fail: {codes:?}");
-    assert!(rep.issues.iter().any(|i| i.code == "DRC-SHORT" && i.severity == Severity::Error));
+    assert!(
+        codes.contains(&"CAD-ENC-HEIGHT"),
+        "Top + bottom cavity must fail: {codes:?}"
+    );
+    assert!(rep
+        .issues
+        .iter()
+        .any(|i| i.code == "DRC-SHORT" && i.severity == Severity::Error));
 }
