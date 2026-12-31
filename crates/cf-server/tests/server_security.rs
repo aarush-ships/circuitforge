@@ -21,25 +21,35 @@ fn pick_free_port() -> u16 {
 }
 
 fn spawn_server() -> TestServer {
-    let port = pick_free_port();
     let bin = env!("CARGO_BIN_EXE_cf-server");
-    let child = Command::new(bin)
-        .env("CF_PORT", port.to_string())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn cf-server");
+    for attempt in 0..8 {
+        let port = pick_free_port();
+        let child = Command::new(bin)
+            .env("CF_PORT", port.to_string())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn cf-server");
 
-    let srv = TestServer { child, port };
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            return srv;
+        let mut srv = TestServer { child, port };
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if let Ok(Some(_)) = srv.child.try_wait() {
+                // Port collision or early exit; retry with a new port.
+                break;
+            }
+            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                return srv;
+            }
+            std::thread::sleep(Duration::from_millis(40));
         }
-        std::thread::sleep(Duration::from_millis(50));
+        if attempt == 7 {
+            drop(srv);
+            panic!("cf-server failed to listen after 8 attempts (last port {port})");
+        }
+        drop(srv);
     }
-    drop(srv);
-    panic!("cf-server failed to listen on port {port}");
+    unreachable!()
 }
 
 fn raw_http(port: u16, req: &str) -> String {
