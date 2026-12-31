@@ -15,6 +15,11 @@ copyFileSync(join(uiDir, "index.html"), join(out, "index.html"));
 copyFileSync(join(uiDir, "app.js"), join(out, "app.js"));
 copyFileSync(join(root, "packages", "tokens", "tokens.css"), join(out, "tokens.css"));
 
+const iconSrc = join(root, "site", "icon.png");
+if (existsSync(iconSrc)) {
+  copyFileSync(iconSrc, join(out, "icon.png"));
+}
+
 const fontsSrc = join(uiDir, "fonts");
 if (existsSync(fontsSrc)) {
   cpSync(fontsSrc, join(out, "fonts"), { recursive: true });

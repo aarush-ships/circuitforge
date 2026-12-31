@@ -14,8 +14,8 @@
         "title": "CircuitForge — 3D Circuit & Enclosure IDE",
         "width": 1344,
         "height": 820,
-        "minWidth": 960,
-        "minHeight": 620,
+        "minWidth": 760,
+        "minHeight": 540,
         "resizable": true
       }
     ],

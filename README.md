@@ -17,27 +17,30 @@ Captured directly from the release `cf-server` binary using headless Chrome + Sw
 
 ### Desktop Workbench
 
-| 3D PCB & Parametric Enclosure (Dark) | 3D PCB & Parametric Enclosure (Light) |
+| 3D PCB & Parametric Enclosure (Dark) | 3D Component Picking & Inspection HUD |
 | --- | --- |
-| ![CircuitForge 3D WebGL2 workbench in Obsidian Carbon dark theme](./site/img/workbench-3d.png) | ![CircuitForge 3D WebGL2 workbench in Archival Cream light theme](./site/img/workbench-3d-light.png) |
-| *Three.js WebGL2 PBR PCB, gold mounting holes, edge-lined translucent enclosure, matte moss sliders, scrollable parts catalog, and visible `Board Checks (DRC / jlc-lint)`.* | *Archival Cream high-contrast light theme (`WCAG AA >= 4.5:1`) with matching subtle studio grid and dark-moss controls.* |
+| ![CircuitForge 3D WebGL2 workbench in Obsidian Carbon dark theme](./site/img/workbench-3d.png) | ![CircuitForge 3D BVH component picking HUD showing ESP32-S3 metadata](./site/img/workbench-3d-selected.png) |
+| *Demand-driven Three.js WebGL2 PBR PCB with procedural silkscreen textures, brushed ESP32 RF shield + gold antenna bars, USB-C shell, metallic-cap passives, glowing emerald LED, camera presets (`Iso`/`Top`/`Bot`/`Fit`), and visible `Board Checks`.* | *Tap or click any 3D part (`three-mesh-bvh` raycast) to highlight it and jump straight to its TSX source line.* |
 
-| 2D PCB Layout (Bottom-Left Origin) | Parsed RS-274X Gerber & Excellon Preview |
+| 3D PCB & Parametric Enclosure (Light) | 2D PCB Layout (Pan & Pinch-Zoom) |
 | --- | --- |
-| ![CircuitForge 2D PCB layout view](./site/img/workbench-2d.png) | ![CircuitForge parsed RS-274X Gerber and Excellon preview](./site/img/workbench-gerber.png) |
-| *Consistent bottom-left `(0, 0)` origin, silkscreen designators, traces, pads, vias, and mounting holes.* | *Real `@tracespace/parser` RS-274X rendering + strict Excellon parser with single-row toggles for all 11 layers (`Edge`, `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Paste`, `B.Paste`, `F.Silk`, `B.Silk`, `PTH`, `NPTH`).* |
+| ![CircuitForge 3D WebGL2 workbench in Archival Cream light theme](./site/img/workbench-3d-light.png) | ![CircuitForge 2D PCB layout view](./site/img/workbench-2d.png) |
+| *Archival Cream high-contrast light theme (`WCAG AA >= 4.5:1`, persisted across restarts) with subtle studio grid and dark-moss controls.* | *Consistent bottom-left `(0, 0)` origin axes, interactive drag pan & pinch/wheel zoom, silkscreen designators, traces, pads, vias, and mounting holes.* |
 
-### JLCPCB Manufacturing Export Modal
-
-![CircuitForge JLCPCB manufacturing bundle export modal](./site/img/workbench-export.png)
-*One-click export modal displaying all 13 generated files (`Edge.Cuts.gbr`, `F/B.Cu.gbr`, `F/B.Mask.gbr`, `F/B.Paste.gbr`, `F/B.Silkscreen.gbr`, `PTH.drl`, `NPTH.drl`, `BOM.csv`, `CPL.csv`), live `Quantity`-grouped BOM and offset-adjusted CPL previews, and `Download ZIP`.*
-
-### Mobile Responsive UI (`390px` Edge-to-Edge)
-
-| Mobile 3D Viewport & Controls | Mobile Code Editor Tab |
+| Parsed RS-274X Gerber & Excellon Preview | JLCPCB Manufacturing Export Modal |
 | --- | --- |
-| <img src="./site/img/workbench-mobile.png" alt="CircuitForge mobile 3D viewport with docked toolbar" width="320"> | <img src="./site/img/workbench-mobile-code.png" alt="CircuitForge mobile Code editor tab" width="320"> |
-| *Docked non-overlapping `Front / Back / Enclosure / Reset` bar, Pointer Events (1-finger orbit, 2-finger pan + pinch zoom), `viewport-fit=cover`, and `>= 44px` touch targets.* | *Dedicated mobile `Code` tab with `New / Open / Save / Undo / Redo` toolbar and crisp horizontal-scrolling TSX editor.* |
+| ![CircuitForge parsed RS-274X Gerber and Excellon preview](./site/img/workbench-gerber.png) | ![CircuitForge JLCPCB manufacturing bundle export modal](./site/img/workbench-export.png) |
+| *LRU-cached `@tracespace/parser` RS-274X rendering + strict Excellon parser with single-row toggles for all 11 layers and interactive pan/pinch-zoom.* | *One-click export modal displaying all 13 generated files, live `Quantity`-grouped BOM and offset-adjusted CPL previews, double-tap guards, and `Download ZIP`.* |
+
+### Mobile & Android Landscape UI (`320px`–`412px` Zero Header Overflow)
+
+| Mobile 3D Viewport (`390×844`) | Mobile Code Editor Tab (`390×844`) |
+| --- | --- |
+| <img src="./site/img/workbench-mobile.png" alt="CircuitForge mobile 3D viewport with compact 90px header and docked toolbar" width="300"> | <img src="./site/img/workbench-mobile-code.png" alt="CircuitForge mobile Code editor tab" width="300"> |
+| *Compact `90px` 2-row header (zero overflow down to **`320px`**), docked `Front / Back / Enc / Iso / Top / Bot / Fit` bar, smooth damped Pointer Events, and `WindowInsetsCompat` cutout/nav/IME padding.* | *Dedicated mobile `Code` tab with `New / Open / Save / Undo / Redo` toolbar and horizontally scrolling TSX editor.* |
+
+![CircuitForge Android phone landscape side-by-side 3D layout](./site/img/workbench-landscape.png)
+*Phone landscape (`844×390`, `44px` single-row header): automatic side-by-side WebGL2 3D viewport + AI Copilot/Parts inspector.*
 
 ---
 

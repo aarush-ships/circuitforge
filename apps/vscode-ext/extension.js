@@ -163,10 +163,11 @@ function extractCsrfToken(html) {
 }
 
 async function loadProxiedHtml(port) {
-  const [indexRes, cssRes, jsRes] = await Promise.all([
+  const [indexRes, cssRes, jsRes, iconRes] = await Promise.all([
     httpRequest(port, "/"),
     httpRequest(port, "/tokens.css"),
     httpRequest(port, "/app.js"),
+    httpRequest(port, "/icon.png").catch(() => ({ statusCode: 404, body: Buffer.alloc(0) })),
   ]);
   if (indexRes.statusCode !== 200 || cssRes.statusCode !== 200 || jsRes.statusCode !== 200) {
     throw new Error("Could not load CircuitForge UI assets from local cf-server");
@@ -179,13 +180,23 @@ async function loadProxiedHtml(port) {
 
   const safeCss = cssRes.body.toString("utf8").replace(/<\/style>/gi, "");
   const safeJs = jsRes.body.toString("utf8").replace(/<\/script>/gi, "<\\/script>");
-  const patched = rawHtml
+  const logoReplacement =
+    iconRes.statusCode === 200 && iconRes.body.length > 0
+      ? `src="data:image/png;base64,${iconRes.body.toString("base64")}"`
+      : null;
+  let patched = rawHtml
     .replace(
       /<meta\s+name=["']cf-csrf-token["'][^>]*>/i,
       `<meta http-equiv="Content-Security-Policy" content="${csp}">`
     )
+    .replace(/<link\s+rel=["']icon["'][^>]*\/?>/i, "")
     .replace(/<link\s+rel=["']stylesheet["']\s+href=["']\/tokens\.css["']\s*\/?>/i, `<style nonce="${nonce}">${safeCss}</style>`)
     .replace(/<script\s+src=["']\/app\.js["']><\/script>/i, `${bridge}<script nonce="${nonce}">${safeJs}</script>`);
+  if (logoReplacement) {
+    patched = patched.replace(/src=["']\/icon\.png["']/i, logoReplacement);
+  } else {
+    patched = patched.replace(/<img\s+class=["']cf-logo["'][^>]*\/?>/i, "");
+  }
   return { html: patched, csrfToken };
 }
 

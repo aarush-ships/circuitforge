@@ -1,9 +1,27 @@
 /**
  * Real RS-274X Gerber AST parser (powered by `@tracespace/parser`, MIT)
  * plus strict Excellon drill parser (`;FILE_FORMAT=3:3` / `METRIC,TZ` / `INCH`).
- * Uses bottom-left origin `(0, 0)` consistent with 2D PCB and 3D views.
+ * Upgraded v2.1:
+ * - LRU memoization cache for parsed RS-274X / Excellon layers (instant toggle & zoom)
+ * - Optional interactive view transform `{ zoom, panX, panY }` for 2D & Gerber pan/pinch-zoom
+ * - Bottom-left `(0, 0)` origin axis indicator consistent across 2D, 3D, Gerber, and STEP
  */
 import { createParser } from "@tracespace/parser";
+
+const PARSE_CACHE_MAX = 32;
+const gerberCache = new Map();
+const excellonCache = new Map();
+
+function cacheGetSet(map, key, compute) {
+  if (map.has(key)) return map.get(key);
+  const val = compute();
+  if (map.size >= PARSE_CACHE_MAX) {
+    const oldest = map.keys().next().value;
+    map.delete(oldest);
+  }
+  map.set(key, val);
+  return val;
+}
 
 function decodeCoord(rawStr, format, zeroSuppression) {
   if (rawStr === undefined || rawStr === null) return null;
@@ -18,108 +36,114 @@ function decodeCoord(rawStr, format, zeroSuppression) {
 }
 
 export function parseGerberLayer(text) {
-  const parser = createParser();
-  parser.feed(String(text || ""));
-  const tree = parser.results();
+  const src = String(text || "");
+  return cacheGetSet(gerberCache, src, () => {
+    const parser = createParser();
+    parser.feed(src);
+    const tree = parser.results();
 
-  let format = [4, 6];
-  let zeroSuppression = "leading";
-  let units = "mm";
-  let currentTool = null;
-  let curX = 0;
-  let curY = 0;
-  const tools = new Map();
-  const segments = [];
-  const flashes = [];
+    let format = [4, 6];
+    let zeroSuppression = "leading";
+    let units = "mm";
+    let currentTool = null;
+    let curX = 0;
+    let curY = 0;
+    const tools = new Map();
+    const segments = [];
+    const flashes = [];
 
-  for (const node of tree.children || []) {
-    if (node.type === "coordinateFormat") {
-      if (node.format) format = node.format;
-      if (node.zeroSuppression) zeroSuppression = node.zeroSuppression;
-    } else if (node.type === "units") {
-      if (node.units) units = node.units;
-    } else if (node.type === "toolDefinition") {
-      tools.set(node.code, node.shape);
-    } else if (node.type === "toolChange") {
-      currentTool = tools.get(node.code) || null;
-    } else if (node.type === "graphic") {
-      const scale = units === "in" ? 25.4 : 1.0;
-      const nx = node.coordinates && node.coordinates.x !== undefined
-        ? decodeCoord(node.coordinates.x, format, zeroSuppression) * scale
-        : curX;
-      const ny = node.coordinates && node.coordinates.y !== undefined
-        ? decodeCoord(node.coordinates.y, format, zeroSuppression) * scale
-        : curY;
-      if (node.graphic === "move") {
-        curX = nx;
-        curY = ny;
-      } else if (node.graphic === "segment") {
-        segments.push({ x1: curX, y1: curY, x2: nx, y2: ny, shape: currentTool });
-        curX = nx;
-        curY = ny;
-      } else if (node.graphic === "shape") {
-        flashes.push({ x: nx, y: ny, shape: currentTool });
-        curX = nx;
-        curY = ny;
+    for (const node of tree.children || []) {
+      if (node.type === "coordinateFormat") {
+        if (node.format) format = node.format;
+        if (node.zeroSuppression) zeroSuppression = node.zeroSuppression;
+      } else if (node.type === "units") {
+        if (node.units) units = node.units;
+      } else if (node.type === "toolDefinition") {
+        tools.set(node.code, node.shape);
+      } else if (node.type === "toolChange") {
+        currentTool = tools.get(node.code) || null;
+      } else if (node.type === "graphic") {
+        const scale = units === "in" ? 25.4 : 1.0;
+        const nx = node.coordinates && node.coordinates.x !== undefined
+          ? decodeCoord(node.coordinates.x, format, zeroSuppression) * scale
+          : curX;
+        const ny = node.coordinates && node.coordinates.y !== undefined
+          ? decodeCoord(node.coordinates.y, format, zeroSuppression) * scale
+          : curY;
+        if (node.graphic === "move") {
+          curX = nx;
+          curY = ny;
+        } else if (node.graphic === "segment") {
+          segments.push({ x1: curX, y1: curY, x2: nx, y2: ny, shape: currentTool });
+          curX = nx;
+          curY = ny;
+        } else if (node.graphic === "shape") {
+          flashes.push({ x: nx, y: ny, shape: currentTool });
+          curX = nx;
+          curY = ny;
+        }
       }
     }
-  }
 
-  return { units, segments, flashes, toolCount: tools.size };
+    return { units, segments, flashes, toolCount: tools.size };
+  });
 }
 
 export function parseExcellonDrill(text) {
-  const lines = String(text || "").split(/\r?\n/);
-  let decDigits = 3;
-  let intDigits = 3;
-  let scale = 1.0;
-  let inHeader = true;
-  let activeDiam = null;
-  const tools = new Map();
-  const hits = [];
+  const src = String(text || "");
+  return cacheGetSet(excellonCache, src, () => {
+    const lines = src.split(/\r?\n/);
+    let decDigits = 3;
+    let intDigits = 3;
+    let scale = 1.0;
+    let inHeader = true;
+    let activeDiam = null;
+    const tools = new Map();
+    const hits = [];
 
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith(";")) {
-      const fm = /FILE_FORMAT=(\d+):(\d+)/i.exec(line);
-      if (fm) {
-        intDigits = Number.parseInt(fm[1], 10);
-        decDigits = Number.parseInt(fm[2], 10);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.startsWith(";")) {
+        const fm = /FILE_FORMAT=(\d+):(\d+)/i.exec(line);
+        if (fm) {
+          intDigits = Number.parseInt(fm[1], 10);
+          decDigits = Number.parseInt(fm[2], 10);
+        }
+        continue;
       }
-      continue;
+      if (line === "%") {
+        inHeader = false;
+        continue;
+      }
+      if (line.startsWith("INCH")) {
+        scale = 25.4;
+        continue;
+      }
+      if (line.startsWith("METRIC")) {
+        scale = 1.0;
+        continue;
+      }
+      const tDef = /^T(\d+)C([0-9.]+)/i.exec(line);
+      if (tDef) {
+        tools.set(tDef[1], Number.parseFloat(tDef[2]) * scale);
+        continue;
+      }
+      if (inHeader) continue;
+      const tSel = /^T(\d+)$/i.exec(line);
+      if (tSel) {
+        activeDiam = tools.get(tSel[1]) ?? null;
+        continue;
+      }
+      const coord = /^X([+-]?[0-9.]+)Y([+-]?[0-9.]+)$/i.exec(line);
+      if (coord && activeDiam !== null) {
+        const x = decodeCoord(coord[1], [intDigits, decDigits], "leading") * scale;
+        const y = decodeCoord(coord[2], [intDigits, decDigits], "leading") * scale;
+        hits.push({ x, y, diameter: activeDiam });
+      }
     }
-    if (line === "%") {
-      inHeader = false;
-      continue;
-    }
-    if (line.startsWith("INCH")) {
-      scale = 25.4;
-      continue;
-    }
-    if (line.startsWith("METRIC")) {
-      scale = 1.0;
-      continue;
-    }
-    const tDef = /^T(\d+)C([0-9.]+)/i.exec(line);
-    if (tDef) {
-      tools.set(tDef[1], Number.parseFloat(tDef[2]) * scale);
-      continue;
-    }
-    if (inHeader) continue;
-    const tSel = /^T(\d+)$/i.exec(line);
-    if (tSel) {
-      activeDiam = tools.get(tSel[1]) ?? null;
-      continue;
-    }
-    const coord = /^X([+-]?[0-9.]+)Y([+-]?[0-9.]+)$/i.exec(line);
-    if (coord && activeDiam !== null) {
-      const x = decodeCoord(coord[1], [intDigits, decDigits], "leading") * scale;
-      const y = decodeCoord(coord[2], [intDigits, decDigits], "leading") * scale;
-      hits.push({ x, y, diameter: activeDiam });
-    }
-  }
-  return hits;
+    return hits;
+  });
 }
 
 export const GERBER_LAYER_META = [
@@ -136,25 +160,45 @@ export const GERBER_LAYER_META = [
   { key: "NPTH.drl", label: "NPTH", color: "#111214", alpha: 1.0, drill: true },
 ];
 
-export function renderGerberCanvas(ctx, width, height, board, files, visibleLayers, isLight) {
+function drawOriginAxes(ctx, x0, y0) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(214, 182, 111, 0.72)";
+  ctx.fillStyle = "rgba(214, 182, 111, 0.85)";
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x0 + 22, y0);
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x0, y0 - 22);
+  ctx.stroke();
+  ctx.font = "10px monospace";
+  ctx.fillText("(0,0)", x0 - 2, y0 + 13);
+  ctx.restore();
+}
+
+export function renderGerberCanvas(ctx, width, height, board, files, visibleLayers, isLight, view) {
+  const vt = view || { zoom: 1, panX: 0, panY: 0 };
   ctx.fillStyle = isLight ? "#f5f3ee" : "#111214";
   ctx.fillRect(0, 0, width, height);
 
-  // Grid
   ctx.strokeStyle = isLight ? "rgba(26,27,25,0.06)" : "rgba(236,235,230,0.05)";
   ctx.lineWidth = 1;
-  for (let gx = 0; gx < width; gx += 28) {
+  const gridStep = Math.max(14, 28 * vt.zoom);
+  const gxStart = ((vt.panX % gridStep) + gridStep) % gridStep;
+  const gyStart = ((vt.panY % gridStep) + gridStep) % gridStep;
+  for (let gx = gxStart; gx < width; gx += gridStep) {
     ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, height); ctx.stroke();
   }
-  for (let gy = 0; gy < height; gy += 28) {
+  for (let gy = gyStart; gy < height; gy += gridStep) {
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke();
   }
 
   if (!board || !files) return;
-  const scale = Math.min((width - 80) / board.w, (height - 80) / board.h);
-  const ox = (width - board.w * scale) / 2;
-  const oy = (height - board.h * scale) / 2;
-  // Consistent bottom-left origin: y=0 at bottom of board
+  const pad = Math.min(48, Math.min(width, height) * 0.12);
+  const baseScale = Math.min((width - pad * 2) / board.w, (height - pad * 2) / board.h);
+  const scale = Math.max(0.5, baseScale * vt.zoom);
+  const ox = (width - board.w * scale) / 2 + vt.panX;
+  const oy = (height - board.h * scale) / 2 + vt.panY;
   const toSx = (x) => ox + x * scale;
   const toSy = (y) => oy + (board.h - y) * scale;
 
@@ -210,37 +254,42 @@ export function renderGerberCanvas(ctx, width, height, board, files, visibleLaye
     }
     ctx.restore();
   }
+  drawOriginAxes(ctx, ox, oy + board.h * scale);
 }
 
-export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight) {
+export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight, view) {
+  const vt = view || { zoom: 1, panX: 0, panY: 0 };
   ctx.fillStyle = isLight ? "#f5f3ee" : "#111214";
   ctx.fillRect(0, 0, width, height);
 
   ctx.strokeStyle = isLight ? "rgba(26,27,25,0.06)" : "rgba(236,235,230,0.05)";
   ctx.lineWidth = 1;
-  for (let gx = 0; gx < width; gx += 28) {
+  const gridStep = Math.max(14, 28 * vt.zoom);
+  const gxStart = ((vt.panX % gridStep) + gridStep) % gridStep;
+  const gyStart = ((vt.panY % gridStep) + gridStep) % gridStep;
+  for (let gx = gxStart; gx < width; gx += gridStep) {
     ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, height); ctx.stroke();
   }
-  for (let gy = 0; gy < height; gy += 28) {
+  for (let gy = gyStart; gy < height; gy += gridStep) {
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke();
   }
 
   if (!scene || !scene.board) return;
   const b = scene.board;
-  const scale = Math.min((width - 80) / b.w, (height - 80) / b.h);
-  const ox = (width - b.w * scale) / 2;
-  const oy = (height - b.h * scale) / 2;
+  const pad = Math.min(48, Math.min(width, height) * 0.12);
+  const baseScale = Math.min((width - pad * 2) / b.w, (height - pad * 2) / b.h);
+  const scale = Math.max(0.5, baseScale * vt.zoom);
+  const ox = (width - b.w * scale) / 2 + vt.panX;
+  const oy = (height - b.h * scale) / 2 + vt.panY;
   const toSx = (x) => ox + x * scale;
   const toSy = (y) => oy + (b.h - y) * scale;
 
-  // Board outline
   ctx.fillStyle = "#1e2d24";
   ctx.strokeStyle = "#d6b66f";
   ctx.lineWidth = 1.5;
   ctx.fillRect(ox, oy, b.w * scale, b.h * scale);
   ctx.strokeRect(ox, oy, b.w * scale, b.h * scale);
 
-  // Traces (bright #d6b66f F.Cu for >7:1 contrast on #1e2d24 mask)
   (scene.traces || []).forEach((t) => {
     if (t.layer === "F.Cu" && !layers.front) return;
     if (t.layer === "B.Cu" && !layers.back) return;
@@ -253,7 +302,6 @@ export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight) {
     ctx.stroke();
   });
 
-  // Real mounting holes
   (scene.mountingHoles || []).forEach((m) => {
     ctx.beginPath();
     ctx.arc(toSx(m.x), toSy(m.y), Math.max(2.5, (m.drill / 2) * scale), 0, Math.PI * 2);
@@ -264,7 +312,6 @@ export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight) {
     ctx.stroke();
   });
 
-  // Vias
   (scene.vias || []).forEach((v) => {
     ctx.beginPath();
     ctx.arc(toSx(v.x), toSy(v.y), Math.max(2, (v.pad / 2) * scale), 0, Math.PI * 2);
@@ -276,16 +323,13 @@ export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight) {
     ctx.fill();
   });
 
-  // Rotated components & pads
   (scene.components || []).forEach((c) => {
     if (c.layer === "top" && !layers.front) return;
     if (c.layer === "bottom" && !layers.back) return;
-    // Pads
     (c.pads || []).forEach((p) => {
       ctx.fillStyle = c.layer === "bottom" ? "#6ea88b" : "#d6b66f";
       ctx.fillRect(toSx(p.x) - (p.w * scale) / 2, toSy(p.y) - (p.h * scale) / 2, p.w * scale, p.h * scale);
     });
-    // Body rotated about center (negative angle because canvas Y grows down)
     ctx.save();
     ctx.translate(toSx(c.x), toSy(c.y));
     ctx.rotate(-(c.rot * Math.PI) / 180);
@@ -297,7 +341,10 @@ export function render2DPcbCanvas(ctx, width, height, scene, layers, isLight) {
     ctx.restore();
 
     ctx.fillStyle = "#ecebe6";
-    ctx.font = "11px monospace";
-    ctx.fillText(c.id, toSx(c.x) - 8, toSy(c.y) + 4);
+    ctx.font = `${Math.max(10, Math.min(13, Math.round(scale * 1.4)))}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.id, toSx(c.x), toSy(c.y));
   });
+  drawOriginAxes(ctx, ox, oy + b.h * scale);
 }

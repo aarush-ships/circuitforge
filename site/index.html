@@ -53,27 +53,31 @@
 <h2>Live Workbench Screenshots</h2>
 <p class="muted">Captured directly from the release <code>cf-server</code> binary via headless Chrome + SwiftShader WebGL2 with zero console errors, zero 404s, and zero page errors.</p>
 
-<p class="shot-label">Desktop 3D WebGL2 Workbench · Dark &amp; Light Themes</p>
+<p class="shot-label">Desktop 3D WebGL2 Workbench · Picking &amp; Themes</p>
 <div class="shots wide two">
-<figure><img src="./img/workbench-3d.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Obsidian Carbon dark theme showing circuit code, PCB inside translucent enclosure, parts catalog, and DRC checks" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Obsidian Carbon dark theme: Three.js WebGL2 PBR PCB, gold mounting holes, edge-lined translucent enclosure, matte moss sliders, and visible <code>Board Checks (DRC / jlc-lint)</code>.</figcaption></figure>
-<figure><img src="./img/workbench-3d-light.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Archival Cream light theme" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Archival Cream light theme: WCAG AA &ge; 4.5:1 contrast across UI controls, subtle studio grid, and matching dark-moss sliders.</figcaption></figure>
+<figure><img src="./img/workbench-3d.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Obsidian Carbon dark theme showing procedural silkscreen, ESP32-S3 RF shield, USB-C shell, enclosure, parts catalog, and DRC checks" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Obsidian Carbon dark theme: demand-driven WebGL2 PBR PCB, procedural silkscreen textures, camera presets (<code>Iso/Top/Bot/Fit</code>), brushed RF shield + gold antenna bars, and visible <code>Board Checks</code>.</figcaption></figure>
+<figure><img src="./img/workbench-3d-selected.png" alt="CircuitForge 3D component picking HUD highlighting ESP32-S3 U1 with metadata and Jump to Code button" width="1440" height="900" loading="lazy" decoding="async"><figcaption>BVH-accelerated component picking: tap or click any 3D part to highlight it, inspect coordinates/LCSC, and jump straight to its TSX line.</figcaption></figure>
 </div>
 
-<p class="shot-label">2D Layout &amp; Real Parsed Gerber Preview</p>
+<p class="shot-label">Light Theme &amp; Interactive 2D PCB Layout</p>
 <div class="shots wide two">
-<figure><img src="./img/workbench-2d.png" alt="CircuitForge 2D PCB layout view with bottom-left origin, silkscreen labels, traces, pads, and mounting holes" width="1440" height="900" loading="lazy" decoding="async"><figcaption>2D PCB layout sharing the same bottom-left <code>(0, 0)</code> origin as Gerber, Excellon, STEP, and CPL coordinates.</figcaption></figure>
-<figure><img src="./img/workbench-gerber.png" alt="CircuitForge parsed RS-274X Gerber and Excellon preview showing all 11 layer toggle buttons on a single bar" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Parsed RS-274X layers via <code>@tracespace/parser</code> + strict Excellon drill parser, with single-row toggles for all 11 manufacturing layers.</figcaption></figure>
+<figure><img src="./img/workbench-3d-light.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Archival Cream light theme" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Archival Cream light theme: WCAG AA &ge; 4.5:1 contrast, persisted across restarts, subtle studio grid, and matching dark-moss sliders.</figcaption></figure>
+<figure><img src="./img/workbench-2d.png" alt="CircuitForge 2D PCB layout view with bottom-left origin axes, silkscreen labels, traces, pads, and mounting holes" width="1440" height="900" loading="lazy" decoding="async"><figcaption>2D PCB layout sharing bottom-left <code>(0, 0)</code> origin axes with pan and pinch/wheel zoom.</figcaption></figure>
 </div>
 
-<p class="shot-label">One-Click JLCPCB Export Modal</p>
-<div class="shots wide">
-<figure><img src="./img/workbench-export.png" alt="CircuitForge JLCPCB Manufacturing Bundle Ready modal showing 13 files, BOM.csv with Quantity, CPL.csv preview, and Download ZIP button" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Complete JLCPCB manufacturing bundle: 13 generated layers &amp; tables, RFC-4180 formula-safe LCSC-grouped <code>BOM.csv</code> with <code>Quantity</code>, offset-adjusted <code>CPL.csv</code>, and one-click ZIP download.</figcaption></figure>
+<p class="shot-label">Parsed Gerber Preview &amp; One-Click JLCPCB Export</p>
+<div class="shots wide two">
+<figure><img src="./img/workbench-gerber.png" alt="CircuitForge parsed RS-274X Gerber and Excellon preview showing all 11 layer toggle buttons on a single bar" width="1440" height="900" loading="lazy" decoding="async"><figcaption>LRU-cached <code>@tracespace/parser</code> RS-274X + strict Excellon drill parser with single-row toggles for all 11 manufacturing layers.</figcaption></figure>
+<figure><img src="./img/workbench-export.png" alt="CircuitForge JLCPCB Manufacturing Bundle Ready modal showing 13 files, BOM.csv with Quantity, CPL.csv preview, and Download ZIP button" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Complete 13-file JLCPCB bundle: RFC-4180 formula-safe LCSC-grouped <code>BOM.csv</code> with <code>Quantity</code>, offset-adjusted <code>CPL.csv</code>, and ZIP download.</figcaption></figure>
 </div>
 
-<p class="shot-label">Mobile Responsive UI (390px Edge-to-Edge)</p>
+<p class="shot-label">Mobile Portrait (320px–412px Safe) &amp; Android Landscape</p>
 <div class="shots phone two">
-<figure><img src="./img/workbench-mobile.png" alt="CircuitForge mobile 3D viewport with docked toolbar below the canvas and touch-friendly sliders" width="390" height="844" loading="lazy" decoding="async"><figcaption>Mobile 3D view with docked non-overlapping <code>Front / Back / Enclosure / Reset</code> bar, Pointer Events (orbit, 2-finger pan, pinch zoom), and 44px touch targets.</figcaption></figure>
+<figure><img src="./img/workbench-mobile.png" alt="CircuitForge mobile 3D viewport with compact 90px header and docked camera/layer toolbar" width="390" height="844" loading="lazy" decoding="async"><figcaption>Mobile 3D view: compact <code>90px</code> zero-overflow header, docked <code>Front/Back/Enc/Iso/Top/Bot/Fit</code> bar, smooth damped orbit/pinch zoom, and <code>WindowInsetsCompat</code> safe areas.</figcaption></figure>
 <figure><img src="./img/workbench-mobile-code.png" alt="CircuitForge mobile Code editor tab showing file actions and horizontally scrolling TSX editor" width="390" height="844" loading="lazy" decoding="async"><figcaption>Mobile <code>Code</code> tab with <code>New / Open / Save / Undo / Redo</code> and horizontal-scrolling JSX editor.</figcaption></figure>
+</div>
+<div class="shots wide">
+<figure><img src="./img/workbench-landscape.png" alt="CircuitForge Android phone landscape view showing side-by-side 3D viewport and inspector" width="844" height="390" loading="lazy" decoding="async"><figcaption>Phone landscape (<code>844&times;390</code>, single <code>44px</code> header): automatic side-by-side 3D viewport + AI Copilot &amp; parts inspector.</figcaption></figure>
 </div>
 <p class="note">Built-in example board with offline JLCPCB/LCSC catalog. No AI key configured (zero mock LLM calls).</p>
 </div></section>

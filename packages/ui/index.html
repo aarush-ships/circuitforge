@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
   <meta name="cf-csrf-token" content="__CF_CSRF_TOKEN__">
   <title>CircuitForge — 3D Circuit &amp; Enclosure IDE</title>
   <link rel="icon" type="image/png" href="/icon.png">
@@ -12,22 +12,23 @@
   <div class="cf-shell">
     <header class="cf-topbar">
       <div class="cf-brand">
+        <img class="cf-logo" src="/icon.png" alt="" width="18" height="18">
         <span class="cf-brand-title">CircuitForge</span>
         <span class="cf-brand-file" id="project-name">PowerSupply.tsx</span>
       </div>
 
       <nav class="cf-tabs" role="tablist" aria-label="Workspace view">
         <button class="cf-tab" role="tab" data-view="code" aria-selected="false">Code</button>
-        <button class="cf-tab" role="tab" data-view="pcb2d" aria-selected="false">2D PCB</button>
+        <button class="cf-tab" role="tab" data-view="pcb2d" aria-selected="false"><span class="hide-xs">2D PCB</span><span class="show-xs">2D</span></button>
         <button class="cf-tab" role="tab" data-view="view3d" aria-selected="true">3D</button>
         <button class="cf-tab" role="tab" data-view="gerber" aria-selected="false">Gerber</button>
       </nav>
 
       <div class="cf-actions">
-        <button class="cf-btn" id="btn-guide" type="button">Guide</button>
-        <button class="cf-btn" id="btn-theme" type="button">Light</button>
-        <button class="cf-btn" id="btn-export-step" type="button">Export STEP</button>
-        <button class="cf-btn cf-btn-primary" id="btn-export" type="button">Export JLC</button>
+        <button class="cf-btn" id="btn-guide" type="button" aria-label="Open 5-minute guide"><span class="hide-xs">Guide</span><span class="show-xs">?</span></button>
+        <button class="cf-btn" id="btn-theme" type="button" aria-label="Toggle light or dark theme"><span class="hide-xs">Light</span><span class="show-xs" aria-hidden="true">&#9788;</span></button>
+        <button class="cf-btn" id="btn-export-step" type="button" aria-label="Export STEP CAD solid"><span class="hide-xs">Export STEP</span><span class="show-xs">STEP</span></button>
+        <button class="cf-btn cf-btn-primary" id="btn-export" type="button" aria-label="Export JLCPCB manufacturing bundle"><span class="hide-xs">Export JLC</span><span class="show-xs">Export</span></button>
       </div>
     </header>
 
@@ -38,14 +39,14 @@
           <div class="cf-toolbar-inline">
             <button class="cf-btn" id="btn-new" type="button" title="New blank board">New</button>
             <button class="cf-btn" id="btn-open" type="button" title="Open .tsx file">Open</button>
-            <button class="cf-btn" id="btn-save" type="button" title="Save .tsx file">Save</button>
-            <button class="cf-btn" id="btn-undo" type="button" disabled>Undo</button>
-            <button class="cf-btn" id="btn-redo" type="button" disabled>Redo</button>
+            <button class="cf-btn" id="btn-save" type="button" title="Save .tsx file (Ctrl+S)">Save</button>
+            <button class="cf-btn" id="btn-undo" type="button" disabled title="Undo (Ctrl+Z)">Undo</button>
+            <button class="cf-btn" id="btn-redo" type="button" disabled title="Redo (Ctrl+Y)">Redo</button>
           </div>
           <input id="file-open-input" type="file" accept=".tsx,.jsx,.txt" class="sr-only">
         </div>
         <label for="code-editor" class="sr-only">Circuit TSX Source</label>
-        <textarea id="code-editor" class="cf-editor" spellcheck="false"></textarea>
+        <textarea id="code-editor" class="cf-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
         <div id="diff-panel" class="cf-diff-panel" hidden></div>
       </section>
 
@@ -54,15 +55,25 @@
           <span class="cf-pane-title" id="viewport-title">3D Viewport — WebGL2 PCB &amp; Enclosure</span>
           <span id="board-dims">72 x 48 mm</span>
         </div>
-        <div class="cf-canvas-wrap">
+        <div class="cf-canvas-wrap" id="canvas-wrap">
           <canvas id="cf-canvas-3d" class="cf-canvas" aria-label="Interactive WebGL2 3D circuit board and enclosure viewport"></canvas>
           <canvas id="cf-canvas-2d" class="cf-canvas" hidden aria-label="2D PCB and parsed Gerber layer viewport"></canvas>
           <div id="viewport-error" class="cf-viewport-msg" hidden role="alert"></div>
-          <div class="cf-viewport-bar" id="bar-3d" role="toolbar" aria-label="Viewport layers">
+          <div id="gesture-hint" class="cf-gesture-hint" aria-hidden="true">Drag orbit · Pinch/wheel zoom · Tap part</div>
+          <div id="sel-hud" class="cf-sel-hud" hidden role="status">
+            <span class="cf-sel-hud-text" id="sel-hud-text"></span>
+            <button class="cf-btn" id="btn-sel-code" type="button">Code</button>
+            <button class="cf-btn cf-btn-icon" id="btn-sel-close" type="button" aria-label="Clear selection">&times;</button>
+          </div>
+          <div class="cf-viewport-bar" id="bar-3d" role="toolbar" aria-label="Viewport layers and camera">
             <button class="cf-toggle" id="tog-front" type="button" aria-pressed="true">Front</button>
             <button class="cf-toggle" id="tog-back" type="button" aria-pressed="true">Back</button>
-            <button class="cf-toggle" id="tog-enclosure" type="button" aria-pressed="true">Enclosure</button>
-            <button class="cf-toggle" id="tog-reset" type="button" aria-pressed="false">Reset</button>
+            <button class="cf-toggle" id="tog-enclosure" type="button" aria-pressed="true"><span class="hide-xs">Enclosure</span><span class="show-xs">Enc</span></button>
+            <span class="cf-bar-sep" aria-hidden="true"></span>
+            <button class="cf-toggle" id="cam-iso" type="button" title="Isometric view (R)">Iso</button>
+            <button class="cf-toggle" id="cam-top" type="button" title="Top view">Top</button>
+            <button class="cf-toggle" id="cam-bot" type="button" title="Bottom view">Bot</button>
+            <button class="cf-toggle" id="tog-reset" type="button" title="Fit board to view (R)">Fit</button>
           </div>
           <div class="cf-viewport-bar" id="bar-gerber" role="toolbar" aria-label="Gerber factory layers" hidden></div>
         </div>
@@ -152,11 +163,13 @@
       </div>
       <div class="cf-status-group">
         <span id="status-renderer">3D: WebGL2</span>
-        <span id="status-fps">-- FPS</span>
+        <span id="status-fps">Idle</span>
         <span id="status-endpoint"></span>
       </div>
     </footer>
   </div>
+
+  <div id="cf-toast" class="cf-toast" hidden role="status" aria-live="polite"></div>
 
   <!-- 5-Minute Beginner Guide Modal -->
   <div class="cf-modal-backdrop" id="modal-guide" hidden>
@@ -164,10 +177,11 @@
       <h2 id="guide-title">How to Use CircuitForge (5-Minute Guide)</h2>
       <p>CircuitForge lets you design declarative PCBs and parametric enclosures, run real DRC + <code>jlc-lint</code> checks, preview real Three.js WebGL2 3D &amp; parsed RS-274X Gerbers, and export fabricable JLCPCB ZIP + STEP CAD archives.</p>
       <ol>
-        <li><strong>Add your AI Key:</strong> Click <em>AI Key</em> to verify OpenRouter, Gemini, Claude, OpenAI, or local Ollama. Desktop stores keys in the OS keyring; Server/Browser holds them in session memory only.</li>
-        <li><strong>Inspect in 3D &amp; Gerber:</strong> Drag to orbit (1-finger touch), right-drag/Shift or 2-finger drag to pan, scroll/pinch to zoom. Slide <em>Wall</em>, <em>Clearance</em>, <em>Height</em>, and <em>Explode</em> to update the TSX &amp; DRC live.</li>
-        <li><strong>Verify parts &amp; CPL:</strong> Newly inserted parts default to <code>cplVerified="false"</code> until you confirm Pin-1 orientation in JLCPCB preview.</li>
-        <li><strong>Export Factory Files:</strong> Click <strong>Export JLC</strong> for Gerbers + PTH/NPTH drills + BOM/CPL ZIP, or <strong>Export STEP</strong> for an ISO-10303-21 CAD solid.</li>
+        <li><strong>Orbit, Pan &amp; Inspect:</strong> 1-finger drag orbits 3D (pans 2D/Gerber), 2-finger pinch/scroll zooms, 2-finger drag or Shift/right-drag pans 3D, tap any 3D part to inspect &amp; jump to its TSX line, double-tap or press <code>R</code> to fit view.</li>
+        <li><strong>Camera Presets:</strong> Tap <em>Iso</em>, <em>Top</em>, <em>Bot</em>, or <em>Fit</em> in the viewport bar. Toggle <em>Front</em>, <em>Back</em>, and <em>Enclosure</em> anytime.</li>
+        <li><strong>Parametric Enclosure:</strong> Slide <em>Wall</em>, <em>Clearance</em>, <em>Height</em>, and <em>Explode</em> for live 60fps 3D preview and automatic TSX + DRC updates.</li>
+        <li><strong>BYOK AI Key:</strong> Click <em>AI Key</em> to verify OpenRouter, Gemini, Claude, OpenAI, or local Ollama. Desktop/Android uses the OS keyring; Browser uses session memory only.</li>
+        <li><strong>Shortcuts:</strong> <code>Ctrl/Cmd+S</code> save, <code>1</code>/<code>2</code>/<code>3</code>/<code>4</code> switch views, <code>R</code> fit view.</li>
       </ol>
       <div class="cf-modal-actions">
         <button class="cf-btn cf-btn-primary" id="btn-close-guide" type="button">Got it</button>
@@ -179,7 +193,7 @@
   <div class="cf-modal-backdrop" id="modal-vault" hidden>
     <div class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="vault-title">
       <h2 id="vault-title">BYOK AI Key Vault</h2>
-      <p>Keys are verified live against the selected provider using SSRF DNS pinning and hop-by-hop redirect checks. Desktop uses the OS keyring; Server/Browser holds the key in session memory only.</p>
+      <p>Keys are verified live against the selected provider using SSRF DNS pinning and hop-by-hop redirect checks. Desktop/Android uses the OS keyring; Server/Browser holds the key in session memory only.</p>
       <label for="vault-key-input" class="cf-field-label">API Key (leave blank for local Ollama)</label>
       <input id="vault-key-input" class="cf-input" type="password" autocomplete="off" placeholder="sk-or-v1-...">
       <div id="vault-msg" class="cf-key-meta"></div>

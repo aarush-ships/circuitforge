@@ -142,3 +142,21 @@ test("tokens.css meets WCAG AA >= 4.5:1 contrast for dark and light themes", () 
   assert.ok(contrast(lMuted, lCanvas) >= 4.5, `Light muted on canvas < 4.5`);
   assert.ok(contrast(lBtnInk, lMoss) >= 4.5, `Light CTA contrast ${contrast(lBtnInk, lMoss).toFixed(2)} < 4.5`);
 });
+
+test("gerberRenderer memoizes parsed ASTs and tokens.css guards against Android header overflow", async () => {
+  const { parseGerberLayer, parseExcellonDrill } = await import("./gerberRenderer.js");
+  const gbr = "G04 cache*\n%FSLAX46Y46*%\n%MOMM*%\n%LPD*%\nG01*\n%ADD10C,0.4*%\nD10*\nX1000000Y2000000D02*\nX5000000Y2000000D01*\nM02*\n";
+  const a = parseGerberLayer(gbr);
+  const b = parseGerberLayer(gbr);
+  assert.equal(a, b, "repeat parseGerberLayer calls must hit LRU cache");
+
+  const drl = "M48\n;FILE_FORMAT=3:3\nFMAT,2\nMETRIC,TZ\nT1C0.3000\n%\nG90\nG05\nT1\nX010000Y010000\nM30\n";
+  assert.equal(parseExcellonDrill(drl), parseExcellonDrill(drl), "repeat parseExcellonDrill calls must hit LRU cache");
+
+  const css = fs.readFileSync(tokensPath, "utf8");
+  assert.match(css, /@media\s*\(max-width:\s*480px\)/, "must include ultra-narrow phone header breakpoint");
+  assert.match(css, /@media\s*\(max-height:\s*520px\)/, "must include phone landscape layout");
+  assert.match(css, /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/, "mobile tabs must fit 4 equal columns");
+  assert.match(css, /overscroll-behavior:\s*none/, "must disable pull-to-refresh overscroll in WebViews");
+});
+

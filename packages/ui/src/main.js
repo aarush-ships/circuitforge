@@ -51,6 +51,7 @@ export default function PowerSupply() {
     scene: null,
     gerberFiles: null,
     gerberVisible: Object.fromEntries(GERBER_LAYER_META.map((m) => [m.key, true])),
+    view2d: { zoom: 1, panX: 0, panY: 0 },
     compileSeq: 0,
     undoStack: [],
     redoStack: [],
@@ -59,6 +60,8 @@ export default function PowerSupply() {
     pendingCode: null,
     layers: { front: true, back: true, enclosure: true },
     encOverride: { wall: 2.0, clearance: 1.5, height: 14.0, explode: 10 },
+    activeSlider: null,
+    selectedComp: null,
     partsCache: [],
     partsPage: 0,
     fileName: "PowerSupply.tsx",
@@ -70,13 +73,50 @@ export default function PowerSupply() {
 
   const workspace = document.getElementById("workspace");
   const editor = document.getElementById("code-editor");
+  const canvasWrap = document.getElementById("canvas-wrap");
   const canvas3d = document.getElementById("cf-canvas-3d");
   const canvas2d = document.getElementById("cf-canvas-2d");
   const ctx2d = canvas2d.getContext("2d");
   const viewportError = document.getElementById("viewport-error");
+  const gestureHint = document.getElementById("gesture-hint");
+  const selHud = document.getElementById("sel-hud");
+  const selHudText = document.getElementById("sel-hud-text");
   const bar3d = document.getElementById("bar-3d");
   const barGerber = document.getElementById("bar-gerber");
   const enclosureSliders = document.getElementById("enclosure-sliders");
+  const toastEl = document.getElementById("cf-toast");
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.setAttribute("data-state", isError ? "error" : "ok");
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, isError ? 4200 : 2400);
+  }
+
+  // Restore saved theme safely (Android APK / Windows WebView2)
+  let initialTheme = "dark";
+  try {
+    const saved = localStorage.getItem("cf-theme");
+    if (saved === "light" || saved === "dark") initialTheme = saved;
+  } catch {
+    // Restricted webview storage
+  }
+  document.documentElement.setAttribute("data-theme", initialTheme);
+  function syncThemeButtonLabel(theme) {
+    const btn = document.getElementById("btn-theme");
+    if (!btn) return;
+    const hideEl = btn.querySelector(".hide-xs");
+    const showEl = btn.querySelector(".show-xs");
+    if (hideEl) hideEl.textContent = theme === "dark" ? "Light" : "Dark";
+    if (showEl) showEl.textContent = theme === "dark" ? "\u2600" : "\u263E";
+    btn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  }
+  syncThemeButtonLabel(initialTheme);
 
   // Detect VS Code mode
   const params = new URLSearchParams(window.location.search);
@@ -84,17 +124,45 @@ export default function PowerSupply() {
     workspace.setAttribute("data-mode", "vscode");
   }
 
-  // Dynamic endpoint indicator (hidden in Tauri desktop/Android app)
+  // Dynamic endpoint indicator
   const endpointEl = document.getElementById("status-endpoint");
-  endpointEl.textContent = TAURI ? "Native Rust IPC" : VSCODE_FETCH ? "VS Code Bridge" : window.location.host;
+  endpointEl.textContent = TAURI ? "Native IPC" : VSCODE_FETCH ? "VS Code Bridge" : window.location.host;
 
   editor.value = INITIAL_CODE;
 
-  // Real WebGL2 3D Viewer (no fake 2D painter fallback!)
-  const viewer3d = new CircuitViewer3D(canvas3d, (fps) => {
-    if (state.view === "view3d") {
-      document.getElementById("status-fps").textContent = fps + " FPS";
+  function updateSelectionHud(comp) {
+    state.selectedComp = comp;
+    if (!comp || state.view !== "view3d") {
+      selHud.hidden = true;
+      return;
     }
+    const sideLabel = comp.layer === "bottom" ? "Bottom" : "Top";
+    selHudText.textContent =
+      comp.id + " · " + comp.part + " · " + comp.lcsc +
+      " (" + comp.x.toFixed(1) + ", " + comp.y.toFixed(1) + " mm, " + sideLabel + " " + comp.rot + "°)";
+    selHud.hidden = false;
+  }
+
+  // Real WebGL2 3D Viewer (demand-driven, damped orbit, BVH picking, context recovery)
+  const viewer3d = new CircuitViewer3D(canvas3d, {
+    onFpsSample: (label) => {
+      if (state.view === "view3d") {
+        document.getElementById("status-fps").textContent = label;
+      }
+    },
+    onSelectComponent: (comp) => {
+      updateSelectionHud(comp);
+    },
+    onContextLost: (lost) => {
+      if (lost) {
+        updateViewportError("WebGL2 context suspended by OS — restoring when active...");
+      } else {
+        updateViewportError(null);
+      }
+    },
+    onFirstInteract: () => {
+      if (gestureHint) gestureHint.setAttribute("data-hidden", "true");
+    },
   });
   if (!viewer3d.supported) {
     document.getElementById("status-renderer").textContent = "3D: WebGL2 Unavailable";
@@ -264,9 +332,9 @@ export default function PowerSupply() {
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
     if (state.view === "gerber") {
-      renderGerberCanvas(ctx2d, rect.width, rect.height, state.scene && state.scene.board, state.gerberFiles, state.gerberVisible, isLight);
+      renderGerberCanvas(ctx2d, rect.width, rect.height, state.scene && state.scene.board, state.gerberFiles, state.gerberVisible, isLight, state.view2d);
     } else {
-      render2DPcbCanvas(ctx2d, rect.width, rect.height, state.scene, state.layers, isLight);
+      render2DPcbCanvas(ctx2d, rect.width, rect.height, state.scene, state.layers, isLight, state.view2d);
     }
   }
 
@@ -281,10 +349,21 @@ export default function PowerSupply() {
     bar3d.hidden = !(is3d || is2d);
     barGerber.hidden = !isGerber;
     enclosureSliders.hidden = !is3d;
+    if (gestureHint) gestureHint.hidden = !is3d;
+    if (!is3d) selHud.hidden = true;
+    else updateSelectionHud(state.selectedComp);
+
+    // Show 3D-only camera buttons solely in 3D view
+    ["cam-iso", "cam-top", "cam-bot"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = !is3d;
+    });
+    const encTog = document.getElementById("tog-enclosure");
+    if (encTog) encTog.hidden = !is3d;
 
     const titleMap = {
       code: "Code Focus — Declarative TSX",
-      pcb2d: "2D PCB Layout — Bottom-Left Origin",
+      pcb2d: "2D PCB Layout — Pan & Pinch Zoom",
       view3d: "3D Viewport — WebGL2 PCB & Enclosure",
       gerber: "Gerber Preview — Parsed RS-274X & Excellon",
     };
@@ -295,8 +374,9 @@ export default function PowerSupply() {
         updateViewportError("WebGL2 unavailable on this browser/GPU (" + viewer3d.error + "). Switch to 2D PCB or Gerber view.");
       } else {
         updateViewportError(null);
-        const rect = canvas3d.parentElement.getBoundingClientRect();
+        const rect = canvasWrap.getBoundingClientRect();
         viewer3d.resize(rect.width, rect.height);
+        viewer3d.requestRender();
       }
     } else if (is2d || isGerber) {
       document.getElementById("status-fps").textContent = "On-demand";
@@ -402,15 +482,17 @@ export default function PowerSupply() {
       document.getElementById("status-layers").textContent = data.board.layers + " Layers";
       document.getElementById("status-parts").textContent = data.components.length + " Parts";
 
-      state.encOverride.wall = data.enclosure.wall;
-      state.encOverride.clearance = data.enclosure.clearance;
-      state.encOverride.height = data.enclosure.height;
-      document.getElementById("sl-wall").value = String(data.enclosure.wall);
-      document.getElementById("val-wall").textContent = data.enclosure.wall.toFixed(1) + " mm";
-      document.getElementById("sl-clear").value = String(data.enclosure.clearance);
-      document.getElementById("val-clear").textContent = data.enclosure.clearance.toFixed(1) + " mm";
-      document.getElementById("sl-height").value = String(data.enclosure.height);
-      document.getElementById("val-height").textContent = data.enclosure.height.toFixed(1) + " mm";
+      if (!state.activeSlider) {
+        state.encOverride.wall = data.enclosure.wall;
+        state.encOverride.clearance = data.enclosure.clearance;
+        state.encOverride.height = data.enclosure.height;
+        document.getElementById("sl-wall").value = String(data.enclosure.wall);
+        document.getElementById("val-wall").textContent = data.enclosure.wall.toFixed(1) + " mm";
+        document.getElementById("sl-clear").value = String(data.enclosure.clearance);
+        document.getElementById("val-clear").textContent = data.enclosure.clearance.toFixed(1) + " mm";
+        document.getElementById("sl-height").value = String(data.enclosure.height);
+        document.getElementById("val-height").textContent = data.enclosure.height.toFixed(1) + " mm";
+      }
 
       updateDrcUi(data.drc);
       if (viewer3d.supported) {
@@ -615,22 +697,54 @@ export default function PowerSupply() {
     compileCode();
   };
 
+  function switchView(view) {
+    state.view = view;
+    document.querySelectorAll(".cf-tab").forEach((t) => {
+      t.setAttribute("aria-selected", String(t.getAttribute("data-view") === view));
+    });
+    syncCanvasVisibility();
+    if (view === "gerber" && !state.gerberFiles) {
+      refreshGerberFiles(state.compileSeq);
+    }
+  }
+
   // Tabs
   document.querySelectorAll(".cf-tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".cf-tab").forEach((t) => t.setAttribute("aria-selected", "false"));
-      tab.setAttribute("aria-selected", "true");
-      state.view = tab.getAttribute("data-view");
-      syncCanvasVisibility();
-      if (state.view === "gerber" && !state.gerberFiles) {
-        refreshGerberFiles(state.compileSeq);
-      }
-    });
+    tab.addEventListener("click", () => switchView(tab.getAttribute("data-view")));
   });
 
-  // Layer toggles
+  // Selection HUD actions (Jump to TSX line or clear selection)
+  const btnSelClose = document.getElementById("btn-sel-close");
+  if (btnSelClose) {
+    btnSelClose.addEventListener("click", () => {
+      viewer3d.selectComponent(null);
+      updateSelectionHud(null);
+    });
+  }
+  const btnSelCode = document.getElementById("btn-sel-code");
+  if (btnSelCode) {
+    btnSelCode.addEventListener("click", () => {
+      if (!state.selectedComp) return;
+      const needle = 'id="' + state.selectedComp.id + '"';
+      const idx = editor.value.indexOf(needle);
+      if (window.innerWidth <= 820 || workspace.getAttribute("data-mode") === "vscode") {
+        switchView("code");
+      }
+      if (idx >= 0) {
+        const lineStart = editor.value.lastIndexOf("\n", idx) + 1;
+        const lineEnd = editor.value.indexOf("\n", idx);
+        editor.focus();
+        editor.setSelectionRange(lineStart, lineEnd >= 0 ? lineEnd : editor.value.length);
+        const linesBefore = editor.value.slice(0, lineStart).split("\n").length;
+        editor.scrollTop = Math.max(0, (linesBefore - 4) * 18.6);
+      }
+    });
+  }
+
+  // Layer toggles & 3D Camera Presets
   function bindToggle(id, key) {
     const el = document.getElementById(id);
+    if (!el) return;
     el.addEventListener("click", () => {
       state.layers[key] = !state.layers[key];
       el.setAttribute("aria-pressed", String(state.layers[key]));
@@ -641,12 +755,96 @@ export default function PowerSupply() {
   bindToggle("tog-front", "front");
   bindToggle("tog-back", "back");
   bindToggle("tog-enclosure", "enclosure");
-  document.getElementById("tog-reset").addEventListener("click", () => viewer3d.resetCamera());
 
-  // Parametric Sliders: update 3D at 60fps AND sync TSX + DRC (debounced)
+  function bindPreset(id, preset) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => viewer3d.setCameraPreset(preset));
+  }
+  bindPreset("cam-iso", "iso");
+  bindPreset("cam-top", "top");
+  bindPreset("cam-bot", "bottom");
+
+  document.getElementById("tog-reset").addEventListener("click", () => {
+    if (state.view === "view3d") {
+      viewer3d.setCameraPreset("fit");
+    } else {
+      state.view2d = { zoom: 1, panX: 0, panY: 0 };
+      render2DOrGerber();
+    }
+    showToast("View fit to board");
+  });
+
+  // Interactive Pan, Pinch-Zoom & Wheel-Zoom for 2D PCB & Gerber Canvases
+  (function bind2dGestures() {
+    const ptrs = new Map();
+    let prevDist = null;
+    let prevMid = null;
+    let lastTap = 0;
+
+    canvas2d.addEventListener("pointerdown", (e) => {
+      canvas2d.setPointerCapture?.(e.pointerId);
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    const end = (e) => {
+      const wasSingle = ptrs.size === 1;
+      ptrs.delete(e.pointerId);
+      try { canvas2d.releasePointerCapture?.(e.pointerId); } catch {}
+      if (ptrs.size < 2) { prevDist = null; prevMid = null; }
+      if (wasSingle && e.type === "pointerup") {
+        const now = performance.now();
+        if (now - lastTap < 280) {
+          state.view2d = { zoom: 1, panX: 0, panY: 0 };
+          render2DOrGerber();
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
+      }
+    };
+    canvas2d.addEventListener("pointerup", end);
+    canvas2d.addEventListener("pointercancel", end);
+    canvas2d.addEventListener("lostpointercapture", end);
+    canvas2d.addEventListener("pointermove", (e) => {
+      const prev = ptrs.get(e.pointerId);
+      if (!prev) return;
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 1) {
+        state.view2d.panX += dx;
+        state.view2d.panY += dy;
+        render2DOrGerber();
+      } else if (ptrs.size === 2) {
+        const pts = Array.from(ptrs.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        if (prevDist !== null && prevMid !== null && prevDist > 4) {
+          state.view2d.zoom = Math.max(0.4, Math.min(12, state.view2d.zoom * (dist / prevDist)));
+          state.view2d.panX += mid.x - prevMid.x;
+          state.view2d.panY += mid.y - prevMid.y;
+          render2DOrGerber();
+        }
+        prevDist = dist;
+        prevMid = mid;
+      }
+    });
+    canvas2d.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = Math.pow(1.0014, -e.deltaY);
+      state.view2d.zoom = Math.max(0.4, Math.min(12, state.view2d.zoom * factor));
+      render2DOrGerber();
+    }, { passive: false });
+  })();
+
+  // Parametric Sliders: update 3D at 60fps AND sync TSX + DRC (debounced, drag-safe)
   let sliderSyncTimer = null;
   function bindSlider(id, valId, key, tsxAttr, suffix) {
     const sl = document.getElementById(id);
+    const clearDrag = () => { if (state.activeSlider === key) state.activeSlider = null; };
+    sl.addEventListener("pointerdown", () => { state.activeSlider = key; });
+    sl.addEventListener("pointerup", clearDrag);
+    sl.addEventListener("pointercancel", clearDrag);
+    sl.addEventListener("change", clearDrag);
     sl.addEventListener("input", () => {
       const v = Number.parseFloat(sl.value);
       state.encOverride[key] = v;
@@ -669,14 +867,37 @@ export default function PowerSupply() {
   bindSlider("sl-height", "val-height", "height", "height", " mm");
   bindSlider("sl-explode", "val-explode", "explode", null, " mm");
 
-  // Theme Toggle
-  document.getElementById("btn-theme").addEventListener("click", (e) => {
+  // Theme Toggle (persisted safely + preserves responsive labels)
+  document.getElementById("btn-theme").addEventListener("click", () => {
     const root = document.documentElement;
     const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    e.target.textContent = next === "dark" ? "Light" : "Dark";
+    syncThemeButtonLabel(next);
+    try { localStorage.setItem("cf-theme", next); } catch {}
     viewer3d.setTheme(next === "light");
     if (state.view === "pcb2d" || state.view === "gerber") render2DOrGerber();
+  });
+
+  // Global keyboard shortcuts (Windows / Desktop productivity)
+  window.addEventListener("keydown", (e) => {
+    if (activeModal) return;
+    const tag = (e.target && e.target.tagName) || "";
+    const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      document.getElementById("btn-save").click();
+      return;
+    }
+    if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "r") {
+      if (state.view === "view3d") viewer3d.setCameraPreset("fit");
+      else { state.view2d = { zoom: 1, panX: 0, panY: 0 }; render2DOrGerber(); }
+      showToast("View fit to board");
+    } else if (k === "1") switchView("code");
+    else if (k === "2") switchView("pcb2d");
+    else if (k === "3") switchView("view3d");
+    else if (k === "4") switchView("gerber");
   });
 
   // Editor live compile + Undo / Redo snapshots
@@ -886,22 +1107,32 @@ export default function PowerSupply() {
   });
 
   document.getElementById("btn-download-zip").addEventListener("click", async () => {
+    const zipBtn = document.getElementById("btn-download-zip");
     const summaryEl = document.getElementById("export-summary");
+    if (zipBtn.disabled) return;
+    zipBtn.disabled = true;
     try {
       const fn = await api.downloadJlcZip(editor.value);
       summaryEl.textContent = "Downloaded " + fn;
+      showToast("Downloaded " + fn);
     } catch (err) {
       document.getElementById("export-title").textContent = "ZIP Download Failed";
       document.getElementById("export-title").className = "cf-text-error";
       summaryEl.textContent = String(err);
+      showToast("ZIP export failed", true);
+    } finally {
+      zipBtn.disabled = false;
     }
   });
 
-  document.getElementById("btn-export-step").addEventListener("click", async () => {
+  const stepBtn = document.getElementById("btn-export-step");
+  stepBtn.addEventListener("click", async () => {
     const titleEl = document.getElementById("export-title");
     const summaryEl = document.getElementById("export-summary");
     const preEl = document.getElementById("export-preview");
     const zipBtn = document.getElementById("btn-download-zip");
+    if (stepBtn.disabled) return;
+    stepBtn.disabled = true;
     try {
       const fn = await api.downloadStep(editor.value);
       titleEl.textContent = "STEP CAD Exported";
@@ -909,6 +1140,7 @@ export default function PowerSupply() {
       summaryEl.textContent = "Downloaded ISO-10303-21 B-Rep solid: " + fn;
       preEl.textContent = "";
       zipBtn.disabled = true;
+      showToast("Downloaded " + fn);
       openModal("modal-export");
     } catch (err) {
       titleEl.textContent = "STEP Export Failed";
@@ -916,21 +1148,29 @@ export default function PowerSupply() {
       summaryEl.textContent = String(err);
       preEl.textContent = "";
       zipBtn.disabled = true;
+      showToast("STEP export failed", true);
       openModal("modal-export");
+    } finally {
+      stepBtn.disabled = false;
     }
   });
 
-  window.addEventListener("resize", () => {
+  function handleCanvasResize() {
+    const rect = canvasWrap.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     if (state.view === "view3d") {
-      const rect = canvas3d.parentElement.getBoundingClientRect();
       viewer3d.resize(rect.width, rect.height);
     } else if (state.view === "pcb2d" || state.view === "gerber") {
       render2DOrGerber();
     }
-  });
+  }
+  window.addEventListener("resize", handleCanvasResize);
+  if (typeof ResizeObserver === "function" && canvasWrap) {
+    new ResizeObserver(handleCanvasResize).observe(canvasWrap);
+  }
 
   // Boot
-  viewer3d.setTheme(false);
+  viewer3d.setTheme(initialTheme === "light");
   buildGerberLayerToggles();
   syncCanvasVisibility();
   updateTitleLabels();
