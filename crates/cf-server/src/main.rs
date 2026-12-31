@@ -19,6 +19,7 @@ const TOKENS_CSS: &str = include_str!("../../../packages/tokens/tokens.css");
 const FONT_PLEX_SANS_400: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-sans-400.woff2");
 const FONT_PLEX_SANS_500: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-sans-500.woff2");
 const FONT_PLEX_MONO_400: &[u8] = include_bytes!("../../../packages/ui/fonts/plex-mono-400.woff2");
+const ICON_PNG: &[u8] = include_bytes!("../../../site/icon.png");
 
 const MAX_REQUEST_BYTES: usize = 2_000_000;
 const MAX_HEADER_BYTES: usize = 32_768;
@@ -356,6 +357,9 @@ fn handle_client(mut stream: TcpStream, state: Arc<AppState>) {
         }
         ("GET", "/fonts/plex-mono-400.woff2") => {
             write_response(&mut stream, "200 OK", "font/woff2", FONT_PLEX_MONO_400)
+        }
+        ("GET", "/icon.png") | ("GET", "/favicon.ico") => {
+            write_response(&mut stream, "200 OK", "image/png", ICON_PNG)
         }
         ("GET", "/api/health") => {
             let body = serde_json::json!({

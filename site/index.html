@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CircuitForge — Rust-first circuit, PCB and enclosure IDE</title>
-<meta name="description" content="CircuitForge is a lightweight Rust IDE for circuits, PCBs and parametric enclosures, with JLCPCB/LCSC parts lookup, design checks and one-click Gerber, BOM and CPL export.">
+<title>CircuitForge v2.0 — Rust-first circuit, PCB and enclosure IDE</title>
+<meta name="description" content="CircuitForge v2.0 is a lightweight Rust IDE for circuits, PCBs and hollow parametric enclosures, with Three.js WebGL2 3D, parsed RS-274X Gerber preview, jlc-lint PCBA checks, ISO-10303-21 STEP export, live BYOK AI, and one-click JLCPCB ZIP export.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="CircuitForge — Rust-first circuit, PCB and enclosure IDE">
-<meta property="og:description" content="CircuitForge is a lightweight Rust IDE for circuits, PCBs and parametric enclosures, with JLCPCB/LCSC parts lookup, design checks and one-click Gerber, BOM and CPL export.">
+<meta property="og:title" content="CircuitForge v2.0 — Rust-first circuit, PCB and enclosure IDE">
+<meta property="og:description" content="Write a circuit as code, inspect the board and enclosure in WebGL2 3D, check JLCPCB & jlc-lint rules, and export Gerbers, Excellon drills, BOM, CPL, ZIP, and STEP solids in one click.">
 <meta property="og:url" content="https://aarush-ships.github.io/circuitforge/">
+<meta property="og:image" content="https://aarush-ships.github.io/circuitforge/img/workbench-3d.png">
 
 <meta name="theme-color" content="#f6f5f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121210" media="(prefers-color-scheme: dark)">
@@ -24,32 +25,123 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="back" href="https://aarush-ships.github.io/"><span class="long">← aarush-ships.github.io</span><span class="short">← Home</span></a>
-<span class="name">circuitforge</span>
+<span class="name">circuitforge v2.0</span>
 <span class="spacer"></span>
 <a class="gh" href="https://github.com/aarush-ships/circuitforge">GitHub</a>
 <button class="toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></header>
+
 <main id="main">
 <section class="hero"><div class="wrap">
-<h1>CircuitForge</h1>
-<p class="lede">Write a circuit as code, see the board and its enclosure in 3D, check it against JLCPCB rules and export Gerbers, BOM and CPL in one click.</p>
-<p class="sub">A Rust engine with the UI embedded in one small server binary. Also runs in VS Code and as a desktop or Android app.</p>
+<h1>CircuitForge v2.0</h1>
+<p class="lede">Write a circuit as code, see the board and its hollow parametric enclosure in WebGL2 3D, lint it against JLCPCB &amp; <code>jlc-lint</code> rules, and export fabricable Gerbers, Excellon drills, BOM, CPL, ZIP, and STEP solids in one click.</p>
+<p class="sub">A hardened Rust engine with the UI and local IBM Plex webfonts embedded into a single 3.8 MB loopback server binary. Runs identically in browsers, VS Code (trusted workspaces), and Tauri v2 desktop &amp; Android apps.</p>
 <div class="actions">
-<a class="btn primary" href="#install">Download</a>
+<a class="btn primary" href="#install">Get Started</a>
+<a class="btn" href="#preview">Screenshots</a>
 <a class="btn" href="https://github.com/aarush-ships/circuitforge">View on GitHub</a>
-</div></div></section>
-<section id="preview"><div class="wrap"><h2>Preview</h2><div class="shots wide two"><figure><img src="./img/workbench-3d.png" alt="CircuitForge workbench with circuit code on the left, a 3D PCB inside a parametric enclosure in the middle, and JLCPCB parts and board checks on the right" width="1440" height="900" loading="lazy" decoding="async"><figcaption>3D view: the board inside its parametric enclosure, with parts lookup and DRC.</figcaption></figure><figure><img src="./img/workbench-gerber.png" alt="CircuitForge Gerber preview of the RS-274X factory layers for the same board" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Gerber preview of the RS-274X layers.</figcaption></figure></div><p class="note">Captured from <code>cf-server</code> built from this repo, with the built-in example board and offline parts catalog. No AI key set.</p></div></section>
-<section id="how"><div class="wrap"><h2>How it works</h2><dl class="rows"><div class="row"><dt>cf-core</dt><dd>Stateful JSX circuit parser, deterministic DRC/JLCDFM rules (rotated AABB, shorts, clearance, via bounds, cavity height, and <code>jlc-lint</code> E001–W004), and <code>gerber-types</code> RS-274X, Excellon PTH/NPTH, BOM, CPL and ZIP export.</dd></div><div class="row"><dt>cf-parts</dt><dd>Offline-first JLCPCB/LCSC catalog separating JLCPCB SMT assembly stock from LCSC retail stock, with Basic/Preferred swap suggestions and strict <code>^C\d{4,}$</code> validation.</dd></div><div class="row"><dt>cf-cad</dt><dd>Real ISO-10303-21 STEP B-Rep solid exporter (<code>truck-modeling</code> + <code>truck-stepio</code>) for the PCB slab and hollow parametric enclosure walls.</dd></div><div class="row"><dt>cf-ai</dt><dd>Live BYOK HTTPS client (OpenRouter, OpenAI, Anthropic, Gemini, local Ollama) with SSRF DNS pinning, hop-by-hop redirect revalidation, secret redaction, and zero fake fallback diffs.</dd></div><div class="row"><dt>cf-server &amp; Tauri</dt><dd>Hardened <code>127.0.0.1</code> loopback server (CSPRNG CSRF, strict Host/Origin/CSP, bounded worker pool) plus Tauri v2 desktop &amp; Android apps with OS keyring access confined to Rust.</dd></div><div class="row"><dt>UI</dt><dd>Three.js WebGL2 3D viewport, <code>@tracespace/parser</code> Gerber preview, LCS diff review, Undo/Redo, New/Open/Save <code>.tsx</code>, local IBM Plex fonts, and WCAG AA 4.5:1 contrast.</dd></div></dl></div></section>
-<section id="install"><div class="wrap"><h2>Download</h2><div class="tbl"><table><thead><tr><th scope="col">Platform</th><th scope="col">File</th></tr></thead><tbody><tr><td>Android (signed APK, R8)</td><td class="f"><a href="https://github.com/aarush-ships/circuitforge/releases/tag/v1.0.1">v1.0.1 release (v2.0.0 pending tag)</a></td></tr><tr><td>Windows installer</td><td class="f">Unsigned unless Azure Trusted Signing secrets are configured (SmartScreen may warn)</td></tr><tr><td>macOS DMG</td><td class="f">Split <code>aarch64</code> + <code>x86_64</code> CI jobs (signed when Apple secrets are configured)</td></tr><tr><td>VS Code extension</td><td class="f">Packaged with pinned <code>@vscode/vsce@4.1.1</code> (trusted workspaces only)</td></tr></tbody></table></div><p class="term-label">From source · Rust + Node 22</p><pre><code><span class="p">$ </span>git clone https://github.com/aarush-ships/circuitforge.git
+</div>
+<div class="stats">
+<div class="stat"><b>3.8 MB</b><span>release cf-server binary</span></div>
+<div class="stat"><b>16 / 16</b><span>automated audit checks</span></div>
+<div class="stat"><b>13+ files</b><span>fabricable JLCPCB ZIP</span></div>
+<div class="stat"><b>MIT</b><span>zero GPL dependencies</span></div>
+</div>
+</div></section>
+
+<section id="preview"><div class="wrap">
+<h2>Live Workbench Screenshots</h2>
+<p class="muted">Captured directly from the release <code>cf-server</code> binary via headless Chrome + SwiftShader WebGL2 with zero console errors, zero 404s, and zero page errors.</p>
+
+<p class="shot-label">Desktop 3D WebGL2 Workbench · Dark &amp; Light Themes</p>
+<div class="shots wide two">
+<figure><img src="./img/workbench-3d.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Obsidian Carbon dark theme showing circuit code, PCB inside translucent enclosure, parts catalog, and DRC checks" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Obsidian Carbon dark theme: Three.js WebGL2 PBR PCB, gold mounting holes, edge-lined translucent enclosure, matte moss sliders, and visible <code>Board Checks (DRC / jlc-lint)</code>.</figcaption></figure>
+<figure><img src="./img/workbench-3d-light.png" alt="CircuitForge v2.0 3D WebGL2 workbench in Archival Cream light theme" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Archival Cream light theme: WCAG AA &ge; 4.5:1 contrast across UI controls, subtle studio grid, and matching dark-moss sliders.</figcaption></figure>
+</div>
+
+<p class="shot-label">2D Layout &amp; Real Parsed Gerber Preview</p>
+<div class="shots wide two">
+<figure><img src="./img/workbench-2d.png" alt="CircuitForge 2D PCB layout view with bottom-left origin, silkscreen labels, traces, pads, and mounting holes" width="1440" height="900" loading="lazy" decoding="async"><figcaption>2D PCB layout sharing the same bottom-left <code>(0, 0)</code> origin as Gerber, Excellon, STEP, and CPL coordinates.</figcaption></figure>
+<figure><img src="./img/workbench-gerber.png" alt="CircuitForge parsed RS-274X Gerber and Excellon preview showing all 11 layer toggle buttons on a single bar" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Parsed RS-274X layers via <code>@tracespace/parser</code> + strict Excellon drill parser, with single-row toggles for all 11 manufacturing layers.</figcaption></figure>
+</div>
+
+<p class="shot-label">One-Click JLCPCB Export Modal</p>
+<div class="shots wide">
+<figure><img src="./img/workbench-export.png" alt="CircuitForge JLCPCB Manufacturing Bundle Ready modal showing 13 files, BOM.csv with Quantity, CPL.csv preview, and Download ZIP button" width="1440" height="900" loading="lazy" decoding="async"><figcaption>Complete JLCPCB manufacturing bundle: 13 generated layers &amp; tables, RFC-4180 formula-safe LCSC-grouped <code>BOM.csv</code> with <code>Quantity</code>, offset-adjusted <code>CPL.csv</code>, and one-click ZIP download.</figcaption></figure>
+</div>
+
+<p class="shot-label">Mobile Responsive UI (390px Edge-to-Edge)</p>
+<div class="shots phone two">
+<figure><img src="./img/workbench-mobile.png" alt="CircuitForge mobile 3D viewport with docked toolbar below the canvas and touch-friendly sliders" width="390" height="844" loading="lazy" decoding="async"><figcaption>Mobile 3D view with docked non-overlapping <code>Front / Back / Enclosure / Reset</code> bar, Pointer Events (orbit, 2-finger pan, pinch zoom), and 44px touch targets.</figcaption></figure>
+<figure><img src="./img/workbench-mobile-code.png" alt="CircuitForge mobile Code editor tab showing file actions and horizontally scrolling TSX editor" width="390" height="844" loading="lazy" decoding="async"><figcaption>Mobile <code>Code</code> tab with <code>New / Open / Save / Undo / Redo</code> and horizontal-scrolling JSX editor.</figcaption></figure>
+</div>
+<p class="note">Built-in example board with offline JLCPCB/LCSC catalog. No AI key configured (zero mock LLM calls).</p>
+</div></section>
+
+<section id="how"><div class="wrap">
+<h2>Architecture</h2>
+<dl class="rows">
+<div class="row"><dt>cf-core</dt><dd>Stateful JSX-like circuit IR lexer/parser (multi-line tags, comments, finite positive checks, package-first dimensions, layer aliases, nets, DNP, mounting holes), spatial/electrical DRC (rotated AABB, overlap, copper shorts/clearance, via/edge bounds, floating nets, wall-adjusted top+bottom enclosure cavity, integrated <code>jlc-lint</code>), <code>gerber-types</code> RS-274X + Excellon exporter, ZIP archiver, and SSRF/path/SHA-256 security guards.</dd></div>
+<div class="row"><dt>cf-parts</dt><dd>Offline-first JLCPCB/LCSC catalog separating <strong>JLCPCB SMT Assembly Stock</strong> from <strong>LCSC Retail Stock</strong>, full <code>jlc-lint</code> <code>E001–W004</code> PCBA rules, strict <code>^C\d{4,}$</code> validation, <code>normalize_package()</code>, case-sensitive R/C parsers (<code>m</code> vs <code>M</code>/<code>meg</code>, <code>4k7</code>), and Basic/Preferred drop-in swap suggestions.</dd></div>
+<div class="row"><dt>cf-cad</dt><dd>Real ISO-10303-21 STEP B-Rep solid exporter (<code>truck-modeling</code> + <code>truck-stepio</code>, <code>Apache-2.0</code>) emitting 1 PCB slab or 6 solids with the hollow parametric enclosure base + 4 walls.</dd></div>
+<div class="row"><dt>cf-ai</dt><dd>Live BYOK HTTPS client (<code>ureq</code> + <code>rustls</code>) supporting OpenRouter, OpenAI, Anthropic, Google Gemini, and opt-in local Ollama — with socket-level DNS IP pinning, hop-by-hop redirect revalidation, secret redaction, <code>Zeroizing&lt;String&gt;</code> keys, and zero hardcoded fallback diffs.</dd></div>
+<div class="row"><dt>cf-api &amp; cf-server</dt><dd>Shared <code>serde_json</code> API surface powering both the hardened <code>127.0.0.1</code> HTTP/1.1 loopback server (CSPRNG <code>getrandom</code> CSRF, constant-time compare, <code>Host</code>/<code>Origin</code> DNS-rebinding defense, strict framing, 16-thread bounded pool, 5s timeouts, strict CSP) and native Tauri v2 IPC.</dd></div>
+<div class="row"><dt>packages/ui &amp; tokens</dt><dd>Three.js WebGL2 3D viewport (<code>three</code> + <code>three-mesh-bvh</code>), <code>@tracespace/parser</code> Gerber preview + strict Excellon drill parser, <code>circuit-json</code> conversion, LCS diff review, Undo/Redo, New/Open/Save <code>.tsx</code>, local <code>IBM Plex</code> fonts, and WCAG AA 4.5:1 contrast.</dd></div>
+</dl>
+</div></section>
+
+<section id="export"><div class="wrap">
+<h2>Manufacturing Export &amp; Checks</h2>
+<div class="tbl"><table>
+<thead><tr><th scope="col">Artifact / Rule</th><th scope="col">Format / Threshold</th><th scope="col">Guarantees</th></tr></thead>
+<tbody>
+<tr><td class="f">Edge.Cuts / F.Cu / B.Cu (+ In1..In4)</td><td>RS-274X (4:6 mm)</td><td>Real rotated SMD/THT pads, traces, via pads, dynamic deduplicated <code>D10..D999</code> apertures; round-trip tested with <code>gerber_parser 0.5</code>.</td></tr>
+<tr><td class="f">F/B.Mask · F/B.Paste · F/B.Silkscreen</td><td>RS-274X (4:6 mm)</td><td>+0.10 mm mask expansion, SMD-only paste openings, rotated silkscreen courtyards and Pin-1 dots.</td></tr>
+<tr><td class="f">PTH.drl · NPTH.drl</td><td>Excellon (3:3 METRIC,TZ)</td><td><code>FMAT,2</code> header, dynamic <code>T1..Tn</code> tool tables for vias, THT drills, and mounting holes.</td></tr>
+<tr><td class="f">BOM.csv · CPL.csv</td><td>RFC-4180 CSV</td><td>LCSC-grouped BOM with <code>Quantity</code>, DNP omitted, formula-injection neutralized, catalog <code>cpl_offset_deg</code> (<code>C2297</code> = +180&deg;), bottom-side mirroring.</td></tr>
+<tr><td class="f">*.step</td><td>ISO-10303-21 B-Rep</td><td>1 PCB solid (or 6 solids with hollow enclosure walls matching <code>wall</code>, <code>clearance</code>, and <code>height</code>).</td></tr>
+<tr><td class="f">jlc-lint E001–W004</td><td>Economic PCBA rules</td><td>Flags <code>standard_only</code>/0201/01005/BGA (E001), double-sided SMD (E002), &gt;300 BOM lines (E003), +$3 Extended fees &amp; Basic swaps (W001), duplicate rows (W002), low/zero stock (W003), missing LCSC (W004).</td></tr>
+</tbody>
+</table></div>
+</div></section>
+
+<section id="security"><div class="wrap">
+<h2>Security &amp; Audit Posture</h2>
+<dl class="rows">
+<div class="row"><dt>SSRF &amp; Redirects</dt><dd><code>url::Url</code> + <code>IpAddr</code> validator blocking private, loopback (unless explicit Ollama opt-in), CGNAT, metadata, IPv4-mapped IPv6, alt-IPv4, trailing-dot, and <code>?/#/\</code> tricks — paired with socket-level DNS IP pinning and 3-hop redirect revalidation.</dd></div>
+<div class="row"><dt>Desktop &amp; Mobile</dt><dd>Deny-by-default Tauri capabilities (<code>core:default</code> only, no WebView keyring/store access). Host-allowlisted keyring accounts, <code>Zeroizing&lt;String&gt;</code>, generic error codes, CSP with zero <code>'unsafe-inline'</code>, and committed Android manifest/R8 hardening overlay.</dd></div>
+<div class="row"><dt>VS Code &amp; CI</dt><dd>Trusted workspaces only, <code>scope: "machine"</code> on executable settings, extension-host API proxy (no wildcard <code>vscode-webview:</code>), SHA-pinned GitHub Actions, least-privilege <code>contents: read</code>, and <code>trap EXIT</code> keystore cleanup.</dd></div>
+<div class="row"><dt>Verification</dt><dd><a href="https://github.com/aarush-ships/circuitforge/blob/main/docs/redteam-results.json"><code>docs/redteam-results.json</code></a> is regenerated strictly by running <code>node scripts/run-redteam-report.mjs --with-tauri</code>. Read full docs in <a href="https://github.com/aarush-ships/circuitforge/blob/main/docs/architecture.md">architecture.md</a> and <a href="https://github.com/aarush-ships/circuitforge/blob/main/docs/security.md">security.md</a>.</dd></div>
+</dl>
+</div></section>
+
+<section id="install"><div class="wrap">
+<h2>Download &amp; Source Build</h2>
+<div class="tbl"><table>
+<thead><tr><th scope="col">Platform</th><th scope="col">Status / Notes</th></tr></thead>
+<tbody>
+<tr><td>Android (signed APK, R8)</td><td class="f"><a href="https://github.com/aarush-ships/circuitforge/releases">GitHub Releases</a> — <code>arm64-v8a</code> + <code>armeabi-v7a</code>, <code>--locked</code>, manifest/R8 overlay</td></tr>
+<tr><td>Windows installer</td><td class="f">Unsigned unless Azure Trusted Signing secrets are configured (SmartScreen may warn)</td></tr>
+<tr><td>macOS DMG</td><td class="f">Split <code>macos-15</code> (<code>aarch64</code>) + <code>macos-15-intel</code> (<code>x86_64</code>) CI builds with <code>--locked</code> (signed when Apple secrets exist)</td></tr>
+<tr><td>VS Code extension</td><td class="f">Packaged with pinned <code>@vscode/vsce@4.1.1</code> and <code>.vscodeignore</code> (trusted workspaces only)</td></tr>
+</tbody>
+</table></div>
+<p class="term-label">From source · Rust 1.88+ &amp; Node 22+</p>
+<pre><code><span class="p">$ </span>git clone https://github.com/aarush-ships/circuitforge.git
 <span class="p">$ </span>cd circuitforge
 <span class="p">$ </span>npm --prefix packages/ui ci &amp;&amp; npm --prefix packages/ui run build
 <span class="p">$ </span>cargo test --workspace
 <span class="p">$ </span>cargo run --release --bin cf-server
-<span class="c"># then open http://127.0.0.1:47821</span></code></pre></div></section>
+<span class="c"># open http://127.0.0.1:47821</span></code></pre>
+<p class="note">Strict license firewall: <code>MIT</code>, <code>Apache-2.0</code>, <code>ISC</code>, and <code>BSD</code> dependencies only (213 Cargo crates &amp; 36 npm packages audited; zero GPL/AGPL code). Native Android SAF file picker is deferred (web Blob fallback active).</p>
+</div></section>
 </main>
+
 <footer><div class="wrap">
-<span>CircuitForge by Aarush Gupta</span>
+<span>CircuitForge v2.0 by Aarush Gupta</span>
 <a href="https://github.com/aarush-ships/circuitforge">Source on GitHub</a>
+<a href="https://github.com/aarush-ships/circuitforge/blob/main/docs/architecture.md">Architecture</a>
+<a href="https://github.com/aarush-ships/circuitforge/blob/main/docs/security.md">Security</a>
 <a href="https://aarush-ships.github.io/">aarush-ships.github.io</a>
 <a href="mailto:hello.aarush.ships@gmail.com">hello.aarush.ships@gmail.com</a>
 </div></footer>

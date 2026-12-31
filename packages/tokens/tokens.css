@@ -361,9 +361,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--cf-bg-code);
   color: var(--cf-ink-primary);
   font-family: var(--cf-font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.55;
   tab-size: 2;
+  white-space: pre;
+  overflow: auto;
 }
 
 /* Diff Preview Strip */
@@ -439,9 +441,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   bottom: var(--cf-space-3);
   transform: translateX(-50%);
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: calc(100% - 16px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: safe center;
+  max-width: calc(100% - 20px);
   align-items: center;
   gap: 4px;
   padding: var(--cf-space-1) var(--cf-space-2);
@@ -449,6 +452,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1px solid var(--cf-border-strong);
   border-radius: var(--cf-radius-md);
   font-size: var(--cf-text-xs);
+  scrollbar-width: thin;
 }
 
 .cf-viewport-bar[hidden] {
@@ -463,6 +467,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--cf-ink-secondary);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cf-toggle[aria-pressed="true"] {
@@ -497,6 +502,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   justify-content: space-between;
   color: var(--cf-ink-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--cf-accent-moss);
 }
 
 /* Right Pane Sections */
@@ -552,6 +562,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   flex-direction: column;
   margin-top: var(--cf-space-2);
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .cf-part-row {
@@ -752,6 +765,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   }
   .cf-brand-file {
     display: none;
+  }
+  .cf-canvas-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .cf-canvas {
+    flex: 1;
+    min-height: 180px;
+  }
+  .cf-viewport-bar {
+    position: static;
+    transform: none;
+    left: auto;
+    bottom: auto;
+    max-width: 100%;
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 4px 8px;
   }
   .cf-sliders {
     grid-template-columns: repeat(2, minmax(0, 1fr));

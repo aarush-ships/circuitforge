@@ -25,7 +25,7 @@ export class CircuitViewer3D {
     this.encOverride = { wall: 2.0, clearance: 1.5, explode: 10 };
     this.isLight = false;
 
-    this.camState = { theta: -0.75, phi: 0.72, radius: 115, panX: 0, panY: 0 };
+    this.camState = { theta: -0.68, phi: 0.80, radius: 156, panX: 0, panY: -2 };
     this.pointers = new Map();
     this.prevPinchDist = null;
     this.prevMid = null;
@@ -39,16 +39,16 @@ export class CircuitViewer3D {
       }
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 1000);
+      this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 1000);
       this.rootGroup = new THREE.Group();
       this.scene.add(this.rootGroup);
 
       // PBR Studio Lighting
-      const hemi = new THREE.HemisphereLight(0xf5f3ee, 0x24282e, 0.9);
-      const key = new THREE.DirectionalLight(0xffffff, 1.35);
-      key.position.set(60, 100, 75);
-      const rim = new THREE.DirectionalLight(0xd6b66f, 0.45);
-      rim.position.set(-70, 30, -60);
+      const hemi = new THREE.HemisphereLight(0xf5f3ee, 0x24282e, 1.0);
+      const key = new THREE.DirectionalLight(0xffffff, 1.4);
+      key.position.set(60, 110, 75);
+      const rim = new THREE.DirectionalLight(0xd6b66f, 0.55);
+      rim.position.set(-70, 35, -60);
       this.scene.add(hemi, key, rim);
 
       this.supported = true;
@@ -64,6 +64,7 @@ export class CircuitViewer3D {
   disposeGroup(group) {
     while (group.children.length > 0) {
       const child = group.children.pop();
+      if (child.children && child.children.length > 0) this.disposeGroup(child);
       if (child.geometry) child.geometry.dispose();
       if (child.material) {
         if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
@@ -72,10 +73,17 @@ export class CircuitViewer3D {
     }
   }
 
+  addEdges(mesh, color, opacity = 0.45) {
+    const edges = new THREE.EdgesGeometry(mesh.geometry);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+    mesh.add(new THREE.LineSegments(edges, mat));
+  }
+
   setTheme(isLight) {
     this.isLight = isLight;
     if (!this.supported) return;
     this.scene.background = new THREE.Color(isLight ? 0xf5f3ee : 0x111214);
+    this.rebuild();
   }
 
   setLayers(layers) {
@@ -89,7 +97,7 @@ export class CircuitViewer3D {
   }
 
   resetCamera() {
-    this.camState = { theta: -0.75, phi: 0.72, radius: 115, panX: 0, panY: 0 };
+    this.camState = { theta: -0.68, phi: 0.80, radius: 156, panX: 0, panY: -2 };
     this.updateCamera();
   }
 
@@ -130,12 +138,17 @@ export class CircuitViewer3D {
     const tz = (y) => hh - y;
 
     // 1. Subtle board-plane grid helper
-    const gridColor = this.isLight ? 0xc8c4ba : 0x24282e;
+    const gridColor = this.isLight ? 0xc8c3b7 : 0x2c3138;
     const grid = new THREE.GridHelper(Math.max(b.w, b.h) * 2.2, 24, gridColor, gridColor);
+    const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
+    gridMats.forEach((m) => {
+      m.transparent = true;
+      m.opacity = this.isLight ? 0.55 : 0.45;
+    });
     grid.position.y = -this.encOverride.explode - 10;
     this.rootGroup.add(grid);
 
-    // 2. PCB Substrate (FR-4 matte olive solder mask)
+    // 2. PCB Substrate (FR-4 matte olive solder mask with subtle ENIG edge highlight)
     const boardGeo = new THREE.BoxGeometry(b.w, b.thickness, b.h);
     const boardMat = new THREE.MeshStandardMaterial({
       color: 0x1e2d24,
@@ -144,11 +157,12 @@ export class CircuitViewer3D {
     });
     const boardMesh = new THREE.Mesh(boardGeo, boardMat);
     boardMesh.position.set(0, b.thickness / 2, 0);
+    this.addEdges(boardMesh, 0xd6b66f, 0.55);
     this.rootGroup.add(boardMesh);
 
     // 3. Real NPTH Mounting Holes (annular ring top + bottom + dark bore)
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd6b66f, metalness: 0.78, roughness: 0.30 });
-    const boreMat = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.95 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd6b66f, metalness: 0.78, roughness: 0.28 });
+    const boreMat = new THREE.MeshStandardMaterial({ color: this.isLight ? 0xebe7de : 0x111214, roughness: 0.95 });
     (this.sceneData.mountingHoles || []).forEach((m) => {
       const outerR = Math.max(m.drill / 2 + 0.6, (m.pad || m.drill + 1.2) / 2);
       const innerR = m.drill / 2;
@@ -181,7 +195,7 @@ export class CircuitViewer3D {
     });
 
     // 5. Copper Traces (F.Cu top, B.Cu bottom, inner translucent)
-    const fCuMat = new THREE.MeshStandardMaterial({ color: 0xd6b66f, metalness: 0.72, roughness: 0.35 });
+    const fCuMat = new THREE.MeshStandardMaterial({ color: 0xd6b66f, metalness: 0.72, roughness: 0.32 });
     const bCuMat = new THREE.MeshStandardMaterial({ color: 0x6ea88b, metalness: 0.6, roughness: 0.42 });
     (this.sceneData.traces || []).forEach((t) => {
       if (t.layer === "F.Cu" && !this.layers.front) return;
@@ -194,7 +208,7 @@ export class CircuitViewer3D {
       const isBot = t.layer === "B.Cu";
       const yPos = isBot ? -0.04 : t.layer === "F.Cu" ? b.thickness + 0.04 : b.thickness * 0.5;
       const traceMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(len, 0.05, Math.max(0.15, t.width)),
+        new THREE.BoxGeometry(len, 0.06, Math.max(0.18, t.width)),
         isBot ? bCuMat : fCuMat
       );
       traceMesh.position.set(tx((t.x1 + t.x2) / 2), yPos, tz((t.y1 + t.y2) / 2));
@@ -202,7 +216,7 @@ export class CircuitViewer3D {
       this.rootGroup.add(traceMesh);
     });
 
-    // 6. Components (top & bottom faces, rotation applied, pads rendered)
+    // 6. Components (top & bottom faces, rotation applied, pads + crisp hairline edges)
     (this.sceneData.components || []).forEach((c) => {
       const isBot = c.layer === "bottom";
       if (!isBot && !this.layers.front) return;
@@ -212,7 +226,7 @@ export class CircuitViewer3D {
       const isLed = c.kind === "LED";
       const mat = new THREE.MeshStandardMaterial({
         color: isLed ? 0x6f966e : isMetal ? 0x868c94 : 0x262a31,
-        metalness: isMetal ? 0.8 : 0.15,
+        metalness: isMetal ? 0.78 : 0.15,
         roughness: isMetal ? 0.28 : 0.58,
       });
       const bodyGeo = new THREE.BoxGeometry(c.w, c.h, c.d);
@@ -220,6 +234,7 @@ export class CircuitViewer3D {
       const cy = isBot ? -c.h / 2 : b.thickness + c.h / 2;
       body.position.set(tx(c.x), cy, tz(c.y));
       body.rotation.y = (c.rot * Math.PI) / 180;
+      this.addEdges(body, isMetal ? 0xc2c6cc : isLed ? 0xd6b66f : 0x8c6d4e, 0.5);
       this.rootGroup.add(body);
 
       // Pads
@@ -233,7 +248,7 @@ export class CircuitViewer3D {
       });
     });
 
-    // 7. Parametric Hollow Enclosure Shell (floor + 4 walls matching cf-cad!)
+    // 7. Parametric Hollow Enclosure Shell (floor + 4 walls matching cf-cad + hairline edges)
     if (this.layers.enclosure && this.sceneData.enclosure && this.sceneData.enclosure.enabled) {
       const cl = this.encOverride.clearance;
       const wall = this.encOverride.wall;
@@ -242,22 +257,22 @@ export class CircuitViewer3D {
       const outerD = b.h + 2 * (cl + wall);
       const dropY = -this.encOverride.explode - cl - wall;
       const encMat = new THREE.MeshStandardMaterial({
-        color: this.isLight ? 0x3f5e40 : 0xd9dad6,
+        color: this.isLight ? 0x4b6a4d : 0xd9dad6,
         transparent: true,
-        opacity: 0.22,
+        opacity: this.isLight ? 0.22 : 0.18,
         roughness: 0.35,
         metalness: 0.05,
         depthWrite: false,
       });
+      const edgeColor = this.isLight ? 0x355436 : 0xb4b6b0;
       const addPart = (px, py, pz, sx, sy, sz) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), encMat);
         m.position.set(px, py, pz);
+        this.addEdges(m, edgeColor, this.isLight ? 0.45 : 0.32);
         this.rootGroup.add(m);
       };
       const wallH = Math.max(2.0, encH - wall);
-      // Floor
       addPart(0, dropY + wall / 2, 0, outerW, wall, outerD);
-      // 4 perimeter walls
       addPart(0, dropY + wall + wallH / 2, -outerD / 2 + wall / 2, outerW, wallH, wall);
       addPart(0, dropY + wall + wallH / 2, outerD / 2 - wall / 2, outerW, wallH, wall);
       addPart(-outerW / 2 + wall / 2, dropY + wall + wallH / 2, 0, wall, wallH, outerD - 2 * wall);
