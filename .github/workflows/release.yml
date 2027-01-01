@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,6 +36,7 @@ jobs:
           node --test apps/desktop/android-overlay/overlay.test.mjs
           node --check scripts/bundle-ui.mjs
           node scripts/bundle-ui.mjs
+          test -f apps/desktop/dist/icon.png
           test -f apps/desktop/dist/tokens.css
           test ! -f apps/desktop/dist/pl.md
       - run: cargo fmt --all -- --check
