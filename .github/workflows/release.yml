@@ -141,7 +141,22 @@ jobs:
             echo "Azure Trusted Signing endpoint detected; configure signCommand in tauri.conf.json for production signing."
           fi
         shell: bash
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+      - name: Check Apple signing secrets
+        if: runner.os == 'macOS'
+        id: apple_sign
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Apple signing secrets not configured; macOS .dmg will be unsigned/ad-hoc."
+          fi
+        shell: bash
+      - name: Build & release desktop (signed macOS)
+        if: runner.os == 'macOS' && steps.apple_sign.outputs.signed == 'true'
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -149,6 +164,17 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
+          tagName: ${{ github.ref_name }}
+          releaseName: "CircuitForge ${{ github.ref_name }}"
+          args: ${{ matrix.args }}
+      - name: Build & release desktop (Windows or unsigned macOS)
+        if: runner.os != 'macOS' || steps.apple_sign.outputs.signed != 'true'
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
           tauriScript: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}

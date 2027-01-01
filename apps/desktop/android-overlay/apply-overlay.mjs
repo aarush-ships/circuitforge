@@ -25,19 +25,19 @@ export function hardenManifest(xml) {
   } else {
     out = out.replace(/<application\b/, '<application android:hardwareAccelerated="true"');
   }
-  if (/<activity\b[^>]*MainActivity[^>]*>/.test(out)) {
-    if (!/<activity\b[^>]*MainActivity[^>]*android:exported=/.test(out)) {
-      out = out.replace(/(<activity\b[^>]*MainActivity)/, '$1 android:exported="true"');
+  out = out.replace(/<activity\b[^>]*>/g, (tag) => {
+    if (!/\bMainActivity\b/.test(tag)) return tag;
+    let updated = tag;
+    if (!/android:exported\s*=/.test(updated)) {
+      updated = updated.replace(/^<activity\b/, '<activity android:exported="true"');
     }
-    if (!/<activity\b[^>]*MainActivity[^>]*android:windowSoftInputMode=/.test(out)) {
-      out = out.replace(/(<activity\b[^>]*MainActivity)/, '$1 android:windowSoftInputMode="adjustResize"');
+    if (/android:windowSoftInputMode\s*=/.test(updated)) {
+      updated = updated.replace(/android:windowSoftInputMode\s*=\s*"[^"]*"/, 'android:windowSoftInputMode="adjustResize"');
     } else {
-      out = out.replace(
-        /(<activity\b[^>]*MainActivity[^>]*android:windowSoftInputMode=")[^"]*(")/,
-        '$1adjustResize$2'
-      );
+      updated = updated.replace(/^<activity\b/, '<activity android:windowSoftInputMode="adjustResize"');
     }
-  }
+    return updated;
+  });
   return out;
 }
 

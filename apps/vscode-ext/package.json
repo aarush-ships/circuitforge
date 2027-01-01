@@ -2,7 +2,7 @@
   "name": "circuitforge-vscode",
   "displayName": "CircuitForge 3D Circuit & PCB Preview",
   "description": "Lightweight split-pane 3D PCB, enclosure, DRC, and BYOK AI preview for declarative .tsx circuits inside VS Code.",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publisher": "aarush-ships",
   "license": "MIT",
   "repository": {

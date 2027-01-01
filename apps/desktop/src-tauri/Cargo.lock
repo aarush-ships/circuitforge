@@ -464,7 +464,7 @@ checksum = "6d43a04d8753f35258c91f8ec639f792891f748a1edbd759cf1dcea3382ad83c"
 
 [[package]]
 name = "cf-ai"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cf-core",
  "serde",
@@ -476,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "cf-api"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cf-cad",
  "cf-core",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "cf-cad"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cf-core",
  "thiserror 1.0.69",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "cf-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cf-parts",
  "gerber-types",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "cf-parts"
-version = "2.0.0"
+version = "2.0.1"
 
 [[package]]
 name = "cfb"
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "circuitforge-desktop"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cf-ai",
  "cf-api",

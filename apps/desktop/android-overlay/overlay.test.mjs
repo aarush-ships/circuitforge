@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { hardenGradle, hardenMainActivity, hardenManifest, hardenThemes } from "./apply-overlay.mjs";
 
-test("hardenManifest enforces no backup, no cleartext, hardware acceleration, adjustResize, and exported", () => {
-  const raw = `<manifest><application android:allowBackup="true"><activity android:name=".MainActivity"></activity></application></manifest>`;
+test("hardenManifest enforces no backup, no cleartext, hardware acceleration, adjustResize, and exported without corrupting XML", () => {
+  const raw = `<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="true"><activity android:name=".MainActivity" android:configChanges="orientation|keyboardHidden"></activity></application></manifest>`;
   const out = hardenManifest(raw);
+  assert.match(out, /android:name="\.MainActivity"/, "must never inject attributes inside android:name quotes");
   assert.match(out, /android:allowBackup="false"/);
   assert.match(out, /android:usesCleartextTraffic="false"/);
   assert.match(out, /android:hardwareAccelerated="true"/);
